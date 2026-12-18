@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth/session";
-import prisma from "@/lib/prisma";
 import { verifyPassword, hashPassword } from "@/lib/auth/password";
+import {
+  getAdminUserById,
+  saveAdminPasswordHash,
+} from "@/lib/auth/admin-store";
 import { logActivity } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -53,9 +56,7 @@ export async function POST(request: NextRequest) {
 
     const { currentPassword, newPassword } = parsed.data;
 
-    const user = await prisma.adminUser.findUnique({
-      where: { id: session.userId },
-    });
+    const user = await getAdminUserById(session.userId);
 
     if (!user) {
       return apiNotFound("Pengguna tidak ditemukan dalam sistem.");
@@ -71,10 +72,7 @@ export async function POST(request: NextRequest) {
     }
 
     const newHashed = await hashPassword(newPassword);
-    await prisma.adminUser.update({
-      where: { id: user.id },
-      data: { passwordHash: newHashed },
-    });
+    await saveAdminPasswordHash(user.id, newHashed);
 
     await logActivity({
       adminId: user.id,

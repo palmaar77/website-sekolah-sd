@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/auth/session";
-import prisma from "@/lib/prisma";
+import { getAdminUserById } from "@/lib/auth/admin-store";
 import { apiSuccess, apiUnauthorized, handleApiError } from "@/lib/api-response";
 
 export async function GET() {
@@ -9,18 +9,7 @@ export async function GET() {
       return apiUnauthorized("Sesi admin tidak ditemukan. Silakan login.");
     }
 
-    const user = await prisma.adminUser.findUnique({
-      where: { id: session.userId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        isActive: true,
-        lastLoginAt: true,
-        createdAt: true,
-      },
-    });
+    const user = await getAdminUserById(session.userId);
 
     if (!user || !user.isActive) {
       return apiUnauthorized("Akun admin tidak ditemukan atau telah dinonaktifkan.");

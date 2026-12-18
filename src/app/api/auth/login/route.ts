@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations/auth";
 import { verifyPassword } from "@/lib/auth/password";
+import {
+  getAdminUserByEmail,
+  recordAdminLastLogin,
+} from "@/lib/auth/admin-store";
 import {
   createSessionToken,
   AUTH_COOKIE_NAME,
@@ -56,12 +59,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Cari admin di database (fail-closed dengan HTTP 503 bila DB tidak siap/terjangkau)
+    // 3. Cari admin di database (Prisma -> fallback Neon HTTPS port 443; fail-closed 503 bila DB tidak terjangkau)
     let user;
     try {
-      user = await prisma.adminUser.findUnique({
-        where: { email: cleanEmail },
-      });
+      user = await getAdminUserByEmail(cleanEmail);
     } catch (dbError) {
       console.error("Login database query failed:", dbError);
       return NextResponse.json(
@@ -96,10 +97,7 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      await prisma.adminUser.update({
-        where: { id: user.id },
-        data: { lastLoginAt: new Date() },
-      });
+      await recordAdminLastLogin(user.id);
     } catch { }
 
     // 5. Buat JWT session token

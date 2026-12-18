@@ -7,8 +7,8 @@ import {
   type SessionPayload,
   type StudentPayload,
 } from "./jwt";
-import prisma from "../prisma";
 import { assertRole, type AdminRole } from "./rbac";
+import { getAdminUserById } from "./admin-store";
 
 /**
  * Mengambil sesi admin saat ini dari cookies (Server Component / Route Handler)
@@ -59,12 +59,9 @@ export async function requireAuth(allowedRoles?: AdminRole[]): Promise<SessionPa
 
   let effectiveSession: SessionPayload = session;
 
-  // Verifikasi status & peran user terbaru di database
+  // Verifikasi status & peran user terbaru di database (Prisma -> fallback Neon HTTPS port 443)
   try {
-    const user = await prisma.adminUser.findUnique({
-      where: { id: session.userId },
-      select: { id: true, name: true, email: true, role: true, isActive: true },
-    });
+    const user = await getAdminUserById(session.userId);
 
     if (!user || !user.isActive) {
       throw new Error("UNAUTHORIZED");

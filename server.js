@@ -1,10 +1,40 @@
 // server.js - Startup script untuk cPanel Phusion Passenger (Zenhosta)
+const fs = require("fs");
+const path = require("path");
 const { createServer } = require("http");
 const { parse } = require("url");
 const next = require("next");
 
 // Paksa direktori kerja selalu di folder aplikasi ini
 process.chdir(__dirname);
+
+// Pastikan variabel .env terpasang sebelum Next.js / Prisma melakukan inisialisasi
+(function loadLocalEnvFile() {
+  try {
+    const envPath = path.join(__dirname, ".env");
+    if (!fs.existsSync(envPath)) return;
+    const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eqIdx = line.indexOf("=");
+      if (eqIdx <= 0) continue;
+      const key = line.slice(0, eqIdx).trim();
+      let val = line.slice(eqIdx + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (!process.env[key]) {
+        process.env[key] = val;
+      }
+    }
+  } catch {
+    // Abaikan bila gagal membaca .env lokal dan andalkan environment server
+  }
+})();
 
 const hostname = "0.0.0.0";
 const port = parseInt(process.env.PORT || "3000", 10) || 3000;

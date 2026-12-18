@@ -21,6 +21,7 @@ import {
   verifyMidtransSignature,
   verifyXenditCallbackToken,
 } from "../src/lib/payment/gateway.ts";
+import { buildNeonHttpEndpoint } from "../src/lib/neon-http.ts";
 import {
   apiSuccess,
   apiCreated,
@@ -95,7 +96,7 @@ describe("Anti-CSV Formula Injection (CWE-1236)", () => {
     assert.equal(sanitizeCsvCell(formula1), `"'=cmd|' /C calc'!A0"`);
     assert.equal(sanitizeCsvCell(formula2), `"'+SUM(A1:A10)"`);
     assert.equal(sanitizeCsvCell(formula3), `"'-100"`);
-    assert.equal(sanitizeCsvCell(formula4), `"'@import('http://evil.com')"` );
+    assert.equal(sanitizeCsvCell(formula4), `"'@import('http://evil.com')"`);
     assert.equal(sanitizeCsvCell(normalText), `"Ahmad Rayhan Pratama"`);
   });
 });
@@ -276,5 +277,18 @@ describe("Clean Code Standardized API Responses", () => {
     const body = await res.json();
     assert.equal(body.success, false);
     assert.equal(body.code, "IDOR_BLOCKED");
+  });
+
+  it("buildNeonHttpEndpoint hanya mengizinkan hostname *.neon.tech yang sah dan menolak SSRF", () => {
+    assert.equal(
+      buildNeonHttpEndpoint(
+        "postgresql://user:pass@ep-cool-host.us-east-2.aws.neon.tech/neondb?sslmode=require"
+      ),
+      "https://ep-cool-host.us-east-2.aws.neon.tech/sql"
+    );
+    assert.equal(buildNeonHttpEndpoint("postgresql://user:pass@169.254.169.254:5432/db"), null);
+    assert.equal(buildNeonHttpEndpoint("postgresql://user:pass@evil-neon.tech.attacker.com/db"), null);
+    assert.equal(buildNeonHttpEndpoint("http://ep-cool-host.neon.tech/neondb"), null);
+    assert.equal(buildNeonHttpEndpoint(""), null);
   });
 });

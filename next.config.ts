@@ -2,6 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  serverExternalPackages: [
+    "ws",
+    "bufferutil",
+    "utf-8-validate",
+    "@neondatabase/serverless",
+    "@prisma/adapter-neon",
+  ],
   // Sembunyikan header X-Powered-By untuk mitigasi OWASP A05 (Security Misconfiguration)
   poweredByHeader: false,
   // Konfigurasi Security Headers bawaan Next.js
