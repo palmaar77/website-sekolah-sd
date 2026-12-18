@@ -3,11 +3,12 @@ import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { teacherSchema } from "@/lib/validations/teacher";
 import { logActivity } from "@/lib/audit";
-import { sanitizeInput } from "@/lib/security/sanitize";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
 import { apiCreated, apiSuccess, handleApiError } from "@/lib/api-response";
 
 export async function GET() {
   try {
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     let data: any[] = [];
     try {
       data = await prisma.teacher.findMany({
@@ -62,6 +63,7 @@ export async function POST(request: NextRequest) {
       role: sanitizeInput(parsed.data.role),
       subject: parsed.data.subject ? sanitizeInput(parsed.data.subject) : null,
       education: parsed.data.education ? sanitizeInput(parsed.data.education) : null,
+      photo: sanitizeSafeUrl(parsed.data.photo),
     };
 
     const item = await prisma.teacher.create({

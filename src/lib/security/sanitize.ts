@@ -6,15 +6,8 @@
  * - Perlindungan Data Pribadi / Masking Sensitif (UU PDP / GDPR / PII)
  */
 
-/**
- * Karakter berbahaya yang digunakan dalam eksekusi formula spreadsheet:
- * '=', '+', '-', '@', '\t', '\r'
- */
 const CSV_FORMULA_CHARACTERS = ["=", "+", "-", "@", "\t", "\r"];
 
-/**
- * Peta karakter HTML untuk escaping XSS
- */
 const HTML_ESCAPE_MAP: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -35,37 +28,71 @@ export function escapeHtml(input: string): string {
 }
 
 /**
- * Membersihkan string dari tag HTML berbahaya dan script injections
+ * Membersihkan string dari tag HTML berbahaya, event handler, dan pseudo-protocol injections
  */
 export function sanitizeInput(input: string | null | undefined): string {
   if (input === null || input === undefined) return "";
   if (typeof input !== "string") return String(input);
 
   let cleaned = input.trim();
-  // Hapus pola javascript: atau vbscript: atau data: URL dalam konten input
+  // Hapus pola pseudo-protocol berbahaya dalam konten input
   cleaned = cleaned.replace(/javascript\s*:/gi, "");
   cleaned = cleaned.replace(/vbscript\s*:/gi, "");
+  cleaned = cleaned.replace(/data\s*:\s*text\/html/gi, "");
   // Hapus tag HTML <script>...</script> beserta isinya
   cleaned = cleaned.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
+  // Hapus inline event handlers seperti onerror=, onload=
+  cleaned = cleaned.replace(/\bon\w+\s*=/gi, "");
   // Escape tag HTML sisa untuk keamanan
   return escapeHtml(cleaned);
 }
 
 /**
+ * Validasi aman untuk URL gambar / lampiran agar menolak skema XSS (javascript:, data:text/html, svg)
+ */
+export function sanitizeSafeUrl(url: string | null | undefined): string | null {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+
+  // Izinkan path relatif lokal aplikasi
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+
+  // Izinkan data URL khusus gambar raster (tolak image/svg+xml & html)
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Izinkan hanya protokol http(s) yang valid
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+/**
  * Sanitasi rekursif untuk objek input (misalnya request body)
  */
-export function sanitizeObject<T extends Record<string, any>>(obj: T): T {
+export function sanitizeObject<T extends Record<string, unknown>>(obj: T): T {
   if (!obj || typeof obj !== "object") return obj;
 
-  const result: any = Array.isArray(obj) ? [] : {};
+  const result: Record<string, unknown> | unknown[] = Array.isArray(obj) ? [] : {};
 
   for (const [key, value] of Object.entries(obj)) {
     if (typeof value === "string") {
-      result[key] = sanitizeInput(value);
+      (result as Record<string, unknown>)[key] = sanitizeInput(value);
     } else if (value !== null && typeof value === "object") {
-      result[key] = sanitizeObject(value);
+      (result as Record<string, unknown>)[key] = sanitizeObject(value as Record<string, unknown>);
     } else {
-      result[key] = value;
+      (result as Record<string, unknown>)[key] = value;
     }
   }
 
@@ -74,8 +101,6 @@ export function sanitizeObject<T extends Record<string, any>>(obj: T): T {
 
 /**
  * Mencegah serangan CSV / Spreadsheet Formula Injection (CWE-1236)
- * Jika sebuah nilai dimulai dengan karakter formula (=, +, -, @, \t, \r),
- * awalan tanda petik satu (') disematkan agar spreadsheet merendernya sebagai teks murni.
  */
 export function sanitizeCsvCell(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) {
@@ -84,19 +109,15 @@ export function sanitizeCsvCell(value: string | number | boolean | null | undefi
 
   let str = String(value).trim();
 
-  // Jika karakter pertama memicu eksekusi formula spreadsheet
   if (str.length > 0 && CSV_FORMULA_CHARACTERS.includes(str[0])) {
     str = `'${str}`;
   }
 
-  // Escape tanda kutip ganda standar CSV
   return `"${str.replace(/"/g, '""')}"`;
 }
 
 /**
  * Sensor Nomor Induk Kependudukan (NIK 16 digit)
- * Menampilkan 4 digit awal dan 4 digit akhir, sisanya disensor dengan asteris (*)
- * Contoh: 3201234567890001 -> 3201********0001
  */
 export function maskNIK(nik: string | null | undefined): string {
   if (!nik || typeof nik !== "string") return "-";
@@ -110,7 +131,6 @@ export function maskNIK(nik: string | null | undefined): string {
 
 /**
  * Sensor Nomor Telepon / WhatsApp
- * Contoh: 081234567890 -> 0812****7890
  */
 export function maskPhone(phone: string | null | undefined): string {
   if (!phone || typeof phone !== "string") return "-";
@@ -124,7 +144,6 @@ export function maskPhone(phone: string | null | undefined): string {
 
 /**
  * Sensor Alamat Email
- * Contoh: admin@sdharapanbangsa.sch.id -> a***n@sdharapanbangsa.sch.id
  */
 export function maskEmail(email: string | null | undefined): string {
   if (!email || typeof email !== "string" || !email.includes("@")) return "-";

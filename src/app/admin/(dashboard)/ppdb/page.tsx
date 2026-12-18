@@ -5,25 +5,17 @@ import { useSearchParams } from "next/navigation";
 import {
   Search,
   Download,
-  Filter,
   Eye,
   CheckCircle2,
-  XCircle,
-  Clock,
   AlertCircle,
   UserCheck,
-  FileSpreadsheet,
   Trash2,
   FileText,
   User,
   Phone,
-  Home,
-  Award,
   ExternalLink,
   Sparkles,
   RefreshCw,
-  Calendar,
-  Check,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -143,7 +135,10 @@ function AdminPPDBContent() {
   }, [search, statusFilter, pathFilter, page, initialSearch, autoOpenParam, hasAutoOpened]);
 
   React.useEffect(() => {
-    fetchApplicants();
+    const timer = setTimeout(() => {
+      void fetchApplicants();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchApplicants]);
 
   const handleSearchChange = (value: string) => {

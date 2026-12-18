@@ -11,6 +11,12 @@ export interface OriginValidationResult {
   reason?: string;
 }
 
+function getExpectedHost(request: NextRequest): string {
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const hostHeader = forwardedHost || request.headers.get("host") || "";
+  return hostHeader.split(",")[0].trim().toLowerCase();
+}
+
 /**
  * Memvalidasi apakah request mutasi berasal dari domain yang sama (Same-Origin)
  */
@@ -22,15 +28,15 @@ export function validateSameOrigin(request: NextRequest): OriginValidationResult
     return { isValid: true };
   }
 
-  const hostHeader = request.headers.get("host") || "";
+  const hostHeader = getExpectedHost(request);
   const originHeader = request.headers.get("origin");
   const refererHeader = request.headers.get("referer");
 
-  // Jika ada Origin header, periksa kecocokan dengan Host
+  // 1. Jika ada Origin header, periksa kecocokan ketat dengan Host
   if (originHeader) {
     try {
       const originUrl = new URL(originHeader);
-      if (originUrl.host.toLowerCase() === hostHeader.toLowerCase()) {
+      if (hostHeader && originUrl.host.toLowerCase() === hostHeader) {
         return { isValid: true };
       }
       return {
@@ -42,11 +48,11 @@ export function validateSameOrigin(request: NextRequest): OriginValidationResult
     }
   }
 
-  // Jika Origin tidak tersedia, fallback ke Referer header
+  // 2. Jika Origin tidak tersedia, fallback ke Referer header
   if (refererHeader) {
     try {
       const refererUrl = new URL(refererHeader);
-      if (refererUrl.host.toLowerCase() === hostHeader.toLowerCase()) {
+      if (hostHeader && refererUrl.host.toLowerCase() === hostHeader) {
         return { isValid: true };
       }
       return {
@@ -58,13 +64,23 @@ export function validateSameOrigin(request: NextRequest): OriginValidationResult
     }
   }
 
-  // Jika kedua header tidak disediakan di lingkungan non-browser (misal Postman / server-to-server)
-  // Di production, izinkan jika berasal dari internal API atau fetch same-site
+  // 3. Periksa header modern Fetch Metadata bila tersedia
   const secFetchSite = request.headers.get("sec-fetch-site");
-  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
+  if (secFetchSite === "same-origin") {
+    return { isValid: true };
+  }
+  if (secFetchSite && secFetchSite !== "none") {
     return {
       isValid: false,
       reason: `Sec-Fetch-Site tidak diizinkan: ${secFetchSite}.`,
+    };
+  }
+
+  // Di lingkungan produksi, tolak mutasi jika tidak ada bukti Origin / Referer / Sec-Fetch-Site sama sekali
+  if (process.env.NODE_ENV === "production") {
+    return {
+      isValid: false,
+      reason: "Permintaan mutasi wajib menyertakan header Origin atau Referer yang valid.",
     };
   }
 

@@ -48,38 +48,51 @@ export async function getCurrentSession(): Promise<
 }
 
 /**
- * Memastikan request dilakukan oleh admin yang valid.
+ * Memastikan request dilakukan oleh admin yang valid dan aktif di database.
  * Mendukung verifikasi Role-Based Access Control (RBAC).
  */
 export async function requireAuth(allowedRoles?: AdminRole[]): Promise<SessionPayload> {
   const session = await getSession();
-  if (!session) {
+  if (!session || !session.userId) {
     throw new Error("UNAUTHORIZED");
   }
 
-  // Jika ada pembatasan role tertentu
-  if (allowedRoles && allowedRoles.length > 0) {
-    assertRole(session.role, allowedRoles);
-  }
+  let effectiveSession: SessionPayload = session;
 
-  // Verifikasi status user aktif di database bila database online
+  // Verifikasi status & peran user terbaru di database
   try {
     const user = await prisma.adminUser.findUnique({
       where: { id: session.userId },
-      select: { id: true, isActive: true },
+      select: { id: true, name: true, email: true, role: true, isActive: true },
     });
 
-    if (user && !user.isActive) {
+    if (!user || !user.isActive) {
       throw new Error("UNAUTHORIZED");
     }
-  } catch (err: any) {
-    if (err.message === "UNAUTHORIZED" || err.name === "AuthorizationError") {
-      throw err;
+
+    effectiveSession = {
+      ...session,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
+  } catch (err: unknown) {
+    const e = err as Error;
+    if (e.message === "UNAUTHORIZED" || e.name === "AuthorizationError") {
+      throw e;
     }
-    // Jika DB offline, izinkan session token JWT yang valid
+    // Jika mode produksi dan database tidak tersedia saat memverifikasi akun istimewa, fail-closed
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("UNAUTHORIZED");
+    }
   }
 
-  return session;
+  // Validasi pembatasan peran menggunakan role terbaru dari database
+  if (allowedRoles && allowedRoles.length > 0) {
+    assertRole(effectiveSession.role, allowedRoles);
+  }
+
+  return effectiveSession;
 }
 
 /**
@@ -87,7 +100,7 @@ export async function requireAuth(allowedRoles?: AdminRole[]): Promise<SessionPa
  */
 export async function requireStudentAuth(): Promise<StudentPayload> {
   const session = await getStudentSession();
-  if (!session || session.role !== "STUDENT") {
+  if (!session || session.role !== "STUDENT" || !session.registrationNumber) {
     throw new Error("UNAUTHORIZED");
   }
   return session;

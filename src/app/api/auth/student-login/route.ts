@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { checkPPDBStatusSchema } from "@/lib/validations/ppdb";
 import { createStudentSessionToken, STUDENT_COOKIE_NAME } from "@/lib/auth/jwt";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getPPDBRegistrationByNumber } from "@/lib/storage/db";
 import {
   apiBadRequest,
@@ -12,10 +12,21 @@ import {
   handleApiError,
 } from "@/lib/api-response";
 
+function normalizeIndonesianPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("62") && digits.length >= 10) {
+    return `0${digits.slice(2)}`;
+  }
+  return digits;
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "local-ip";
-    const rateCheck = checkRateLimit(`student-login:${ip}`, { limit: 10, windowMs: 15 * 60 * 1000 });
+    const ip = getClientIp(request);
+    const rateCheck = checkRateLimit(`student-login:${ip}`, {
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+    });
     if (!rateCheck.success) {
       return apiTooManyRequests("Terlalu banyak percobaan masuk. Mohon tunggu 15 menit.");
     }
@@ -24,13 +35,16 @@ export async function POST(request: NextRequest) {
     const parsed = checkPPDBStatusSchema.safeParse(body);
 
     if (!parsed.success) {
-      return apiBadRequest("Data login tidak lengkap atau format salah.", parsed.error.flatten().fieldErrors);
+      return apiBadRequest(
+        "Data login tidak lengkap atau format salah.",
+        parsed.error.flatten().fieldErrors
+      );
     }
 
     const { registrationNumber, parentPhone } = parsed.data;
     const cleanReg = registrationNumber.trim().toUpperCase();
 
-    // Rate limiting per-nomor registrasi (mencegah brute-force tebak nomor wali)
+    // Rate limiting per-nomor registrasi
     const regRateCheck = checkRateLimit(`student-login-reg:${cleanReg}`, {
       limit: 5,
       windowMs: 15 * 60 * 1000,
@@ -41,64 +55,51 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Cari pendaftaran di persistent database
-    let registration: any = getPPDBRegistrationByNumber(cleanReg);
+    // 1. Cari pendaftaran di Prisma terlebih dahulu, lalu fallback ke persistent file storage
+    let registration: {
+      registrationNumber: string;
+      fullName: string;
+      parentPhone: string;
+      path: string;
+      status: string;
+    } | null = null;
 
-    // 2. Coba cari di Prisma jika DB aktif
-    if (!registration) {
-      try {
-        registration = await prisma.pPDBRegistration.findUnique({
-          where: { registrationNumber: cleanReg },
-          include: { documents: true },
-        });
-      } catch {
-        // Fallback
-      }
+    try {
+      registration = await prisma.pPDBRegistration.findUnique({
+        where: { registrationNumber: cleanReg },
+        select: {
+          registrationNumber: true,
+          fullName: true,
+          parentPhone: true,
+          path: true,
+          status: true,
+        },
+      });
+    } catch {
+      // Lanjutkan ke penyimpanan file bila Prisma sementara offline
     }
 
-    // Demo fallback jika database belum terkoneksi
-    if (!registration && registrationNumber.toUpperCase().startsWith("PPDB-")) {
-      const isDemoPhone = parentPhone.replace(/\D/g, "").length >= 8;
-      if (isDemoPhone) {
-        registration = {
-          id: "demo-student-id",
-          registrationNumber: registrationNumber.toUpperCase(),
-          fullName: "Ahmad Rayhan Pratama",
-          nik: "3201234567890001",
-          birthPlace: "Jakarta",
-          birthDate: new Date("2018-05-12"),
-          gender: "LAKI_LAKI",
-          religion: "Islam",
-          address: "Jl. Melati No. 15, RT 02 / RW 04, Kelurahan Harapan",
-          parentName: "Budi Santoso",
-          parentPhone: parentPhone,
-          path: "ZONASI",
-          status: "ACCEPTED",
-          verificationNotes: "Dokumen lengkap dan memenuhi kriteria zonasi wilayah SDN Harapan Bangsa.",
-          createdAt: new Date(),
-          documents: [],
-        } as any;
-      }
+    if (!registration) {
+      registration = getPPDBRegistrationByNumber(cleanReg);
     }
 
     if (!registration) {
       return apiNotFound("Nomor registrasi siswa tidak terdaftar di sistem.");
     }
 
-    // Verifikasi nomor HP / kontak
-    const phoneInputClean = parentPhone.replace(/\D/g, "");
-    const dbPhoneClean = (registration.parentPhone || "").replace(/\D/g, "");
+    // 2. Verifikasi ketat nomor HP wali (wajib minimal 8 digit dan cocok persis setelah normalisasi)
+    const normalizedInput = normalizeIndonesianPhone(parentPhone);
+    const normalizedDb = normalizeIndonesianPhone(registration.parentPhone || "");
 
-    const isPhoneMatch =
-      phoneInputClean === dbPhoneClean ||
-      dbPhoneClean.endsWith(phoneInputClean) ||
-      phoneInputClean.endsWith(dbPhoneClean);
-
-    if (!isPhoneMatch) {
+    if (
+      normalizedInput.length < 8 ||
+      normalizedDb.length < 8 ||
+      normalizedInput !== normalizedDb
+    ) {
       return apiUnauthorized("Nomor WhatsApp / kontak tidak sesuai dengan data registrasi.");
     }
 
-    // Generate token
+    // 3. Generate JWT student token
     const token = await createStudentSessionToken({
       registrationNumber: registration.registrationNumber,
       fullName: registration.fullName,

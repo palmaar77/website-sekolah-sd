@@ -2,30 +2,25 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   Printer,
   ArrowLeft,
   CheckCircle2,
-  Copy,
   Check,
   Share2,
   AlertCircle,
   Clock,
-  ShieldCheck,
-  Building,
   GraduationCap,
   Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import type { PaymentTransaction } from "@/lib/services/payments";
 import { formatDateIndo, formatRupiah, terbilang } from "@/lib/utils";
 import { SCHOOL_CONFIG } from "@/config/school";
 
 export default function KwitansiPage() {
   const params = useParams();
-  const router = useRouter();
   const invoiceNumber = params?.invoiceNumber as string;
 
   const [payment, setPayment] = React.useState<PaymentTransaction | null>(null);

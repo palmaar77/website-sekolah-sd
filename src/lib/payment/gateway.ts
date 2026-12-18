@@ -4,8 +4,9 @@
  * Dilengkapi mode simulasi sandbox bawaan untuk pengujian instan tanpa setup kunci eksternal.
  */
 
-import type { PaymentTransaction } from "@/lib/services/payments";
-import { updatePaymentStatus } from "@/lib/services/payments";
+import crypto from "crypto";
+import type { PaymentTransaction } from "../services/payments.ts";
+import { updatePaymentStatus } from "../services/payments.ts";
 
 export interface GatewayConfig {
   provider: "MIDTRANS" | "XENDIT" | "SIMULATION";
@@ -40,18 +41,57 @@ export function getGatewayConfig(): GatewayConfig {
     provider,
     isProduction: isProd,
     midtrans: {
-      serverKey: process.env.MIDTRANS_SERVER_KEY || "SB-Mid-server-placeholder-school-demo-key",
-      clientKey: process.env.MIDTRANS_CLIENT_KEY || "SB-Mid-client-placeholder-school-demo-key",
+      serverKey: process.env.MIDTRANS_SERVER_KEY || "",
+      clientKey: process.env.MIDTRANS_CLIENT_KEY || "",
       isProduction: isProd,
       snapUrl: isProd
         ? "https://app.midtrans.com/snap/snap.js"
         : "https://app.sandbox.midtrans.com/snap/snap.js",
     },
     xendit: {
-      secretKey: process.env.XENDIT_SECRET_KEY || "xnd_development_placeholder_school_demo_key",
+      secretKey: process.env.XENDIT_SECRET_KEY || "",
       invoiceUrl: "https://api.xendit.co/v2/invoices",
     },
   };
+}
+
+/**
+ * Verifikasi tanda tangan webhook Midtrans (SHA512(order_id + status_code + gross_amount + ServerKey))
+ * Menggunakan constant-time comparison untuk mencegah timing attack
+ */
+export function verifyMidtransSignature(params: {
+  orderId: string;
+  statusCode: string;
+  grossAmount: string;
+  signatureKey: string;
+}): boolean {
+  const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
+  if (!serverKey) return false;
+
+  const expected = crypto
+    .createHash("sha512")
+    .update(`${params.orderId}${params.statusCode}${params.grossAmount}${serverKey}`)
+    .digest("hex");
+
+  const actualBuf = Buffer.from(params.signatureKey.toLowerCase(), "utf8");
+  const expectedBuf = Buffer.from(expected.toLowerCase(), "utf8");
+  if (actualBuf.length !== expectedBuf.length) return false;
+
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+/**
+ * Verifikasi header x-callback-token webhook Xendit menggunakan constant-time comparison
+ */
+export function verifyXenditCallbackToken(headerToken: string | null): boolean {
+  const configuredToken = process.env.XENDIT_CALLBACK_TOKEN?.trim();
+  if (!configuredToken || !headerToken) return false;
+
+  const actualBuf = Buffer.from(headerToken.trim(), "utf8");
+  const expectedBuf = Buffer.from(configuredToken, "utf8");
+  if (actualBuf.length !== expectedBuf.length) return false;
+
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
 export interface GatewayCheckoutResult {

@@ -26,8 +26,8 @@ export function AnimatedCounter({
     if (!element) return;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setCount(target);
-      return;
+      const frame = requestAnimationFrame(() => setCount(target));
+      return () => cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver(

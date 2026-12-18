@@ -6,6 +6,13 @@
 
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
+
+function secureChars(length: number): string {
+  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const bytes = crypto.randomBytes(length);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
 
 function slugify(text: string): string {
   return text
@@ -21,13 +28,16 @@ function slugify(text: string): string {
 
 function generateRegistrationNumber(prefix = "PPDB"): string {
   const year = new Date().getFullYear();
-  const randomChars = Math.random().toString(36).substring(2, 7).toUpperCase();
-  return `${prefix}-${year}-${randomChars}`;
+  return `${prefix}-${year}-${secureChars(5)}`;
 }
 
-// Path penyimpanan database permanen di root proyek
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_FILE = path.join(DATA_DIR, "db.json");
+// Path penyimpanan database permanen di root proyek (dapat dioverride di environment test)
+function getDataDir(): string {
+  return process.env.SCHOOL_DATA_DIR || path.join(process.cwd(), "data");
+}
+function getDbFile(): string {
+  return path.join(getDataDir(), "db.json");
+}
 
 export interface PPDBSettingData {
   id: string;
@@ -465,46 +475,56 @@ const TMP_DB_FILE = path.join(TMP_DATA_DIR, "db.json");
  * Membaca database dari memori/disk (mendukung Vercel Serverless)
  */
 function readDb(): DatabaseSchema {
-  // 1. Coba baca dari in-memory cache global terlebih dahulu jika ada
-  if ((globalThis as any).__school_db) {
-    return (globalThis as any).__school_db as DatabaseSchema;
+  const dataDir = getDataDir();
+  const dbFile = getDbFile();
+
+  // 1. Coba baca dari in-memory cache global hanya bila direktori sama
+  if (
+    (globalThis as Record<string, unknown>).__school_db &&
+    (globalThis as Record<string, unknown>).__school_db_dir === dataDir
+  ) {
+    return (globalThis as Record<string, unknown>).__school_db as DatabaseSchema;
   }
 
-  // 2. Coba baca dari /tmp/data/db.json jika berjalan di lingkungan serverless
+  // 2. Baca dari DATA_DIR (di root proyek atau SCHOOL_DATA_DIR untuk pengujian)
   try {
-    if (fs.existsSync(TMP_DB_FILE)) {
-      const tmpContent = fs.readFileSync(TMP_DB_FILE, "utf-8");
-      const parsed = JSON.parse(tmpContent) as DatabaseSchema;
-      (globalThis as any).__school_db = parsed;
-      return parsed;
-    }
-  } catch {}
-
-  // 3. Baca dari DATA_DIR di root proyek
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
+    if (!fs.existsSync(dataDir)) {
       try {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.mkdirSync(dataDir, { recursive: true });
       } catch {}
     }
 
-    if (fs.existsSync(DB_FILE)) {
-      const content = fs.readFileSync(DB_FILE, "utf-8");
+    if (fs.existsSync(dbFile)) {
+      const content = fs.readFileSync(dbFile, "utf-8");
       const parsed = JSON.parse(content) as DatabaseSchema;
-      (globalThis as any).__school_db = parsed;
+      (globalThis as Record<string, unknown>).__school_db = parsed;
+      (globalThis as Record<string, unknown>).__school_db_dir = dataDir;
       return parsed;
     }
 
+    // 3. Fallback baca dari /tmp/data/db.json jika berjalan di serverless
+    try {
+      if (fs.existsSync(TMP_DB_FILE) && !process.env.SCHOOL_DATA_DIR) {
+        const tmpContent = fs.readFileSync(TMP_DB_FILE, "utf-8");
+        const parsed = JSON.parse(tmpContent) as DatabaseSchema;
+        (globalThis as Record<string, unknown>).__school_db = parsed;
+        (globalThis as Record<string, unknown>).__school_db_dir = dataDir;
+        return parsed;
+      }
+    } catch {}
+
     const initialData = getInitialSeedData();
     try {
-      fs.writeFileSync(DB_FILE, JSON.stringify(initialData, null, 2), "utf-8");
+      fs.writeFileSync(dbFile, JSON.stringify(initialData, null, 2), "utf-8");
     } catch {}
-    (globalThis as any).__school_db = initialData;
+    (globalThis as Record<string, unknown>).__school_db = initialData;
+    (globalThis as Record<string, unknown>).__school_db_dir = dataDir;
     return initialData;
   } catch (err) {
     console.error("Gagal membaca database persistent:", err);
     const initialData = getInitialSeedData();
-    (globalThis as any).__school_db = initialData;
+    (globalThis as Record<string, unknown>).__school_db = initialData;
+    (globalThis as Record<string, unknown>).__school_db_dir = dataDir;
     return initialData;
   }
 }
@@ -513,30 +533,34 @@ function readDb(): DatabaseSchema {
  * Menyimpan database ke disk dan memori secara atomik
  */
 function writeDb(data: DatabaseSchema): void {
+  const dataDir = getDataDir();
+  const dbFile = getDbFile();
+
   // 1. Simpan selalu ke in-memory cache
-  (globalThis as any).__school_db = data;
+  (globalThis as Record<string, unknown>).__school_db = data;
+  (globalThis as Record<string, unknown>).__school_db_dir = dataDir;
 
   // 2. Coba tulis ke DATA_DIR
   let writeSuccess = false;
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
     }
-    const tempFile = `${DB_FILE}.tmp.${Date.now()}`;
+    const tempFile = `${dbFile}.tmp.${Date.now()}.${crypto.randomUUID()}`;
     fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), "utf-8");
-    fs.renameSync(tempFile, DB_FILE);
+    fs.renameSync(tempFile, dbFile);
     writeSuccess = true;
   } catch {
     // Lingkungan read-only (seperti Vercel), lanjutkan ke fallback /tmp
   }
 
   // 3. Fallback tulis ke /tmp/data/db.json bila di serverless/read-only filesystem
-  if (!writeSuccess) {
+  if (!writeSuccess && !process.env.SCHOOL_DATA_DIR) {
     try {
       if (!fs.existsSync(TMP_DATA_DIR)) {
         fs.mkdirSync(TMP_DATA_DIR, { recursive: true });
       }
-      const tmpTempFile = `${TMP_DB_FILE}.tmp.${Date.now()}`;
+      const tmpTempFile = `${TMP_DB_FILE}.tmp.${Date.now()}.${crypto.randomUUID()}`;
       fs.writeFileSync(tmpTempFile, JSON.stringify(data, null, 2), "utf-8");
       fs.renameSync(tmpTempFile, TMP_DB_FILE);
     } catch (tmpErr) {
@@ -653,7 +677,7 @@ export function createPPDBRegistration(
   const now = new Date().toISOString();
   const newRecord: PPDBRegistrationData = {
     ...input,
-    id: `reg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: `reg-${crypto.randomUUID()}`,
     registrationNumber: regNumber,
     status: "PENDING",
     createdAt: now,
@@ -826,7 +850,7 @@ export function createNews(
   const now = new Date().toISOString();
   const newNews: NewsItemData = {
     ...input,
-    id: `news-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `news-${crypto.randomUUID()}`,
     slug,
     viewCount: 0,
     publishedAt: input.publishedAt || now,
@@ -909,7 +933,7 @@ export function createAnnouncement(
   const now = new Date().toISOString();
   const newAnn: AnnouncementData = {
     ...input,
-    id: `ann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `ann-${crypto.randomUUID()}`,
     startDate: input.startDate || now,
     createdAt: now,
     updatedAt: now,
@@ -980,7 +1004,7 @@ export function createGalleryCategory(input: {
   }
 
   const newCat: GalleryCategoryData = {
-    id: `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    id: `cat-${crypto.randomUUID()}`,
     name: cleanName,
     slug,
     description: input.description || null,
@@ -1029,7 +1053,7 @@ export function createGallery(
   const newGal: GalleryItemData = {
     ...input,
     categoryName,
-    id: `gal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `gal-${crypto.randomUUID()}`,
     createdAt: now,
     updatedAt: now,
   };

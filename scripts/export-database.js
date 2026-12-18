@@ -5,7 +5,6 @@ const prisma = new PrismaClient();
 async function exportAll() {
   console.log('Fetching all tables from database...');
   const [
-    adminUsers,
     schoolProfile,
     teachers,
     facilities,
@@ -19,10 +18,8 @@ async function exportAll() {
     ppdbSetting,
     ppdbRegistrations,
     registrationDocuments,
-    contactMessages,
-    activityLogs
+    contactMessages
   ] = await Promise.all([
-    prisma.adminUser.findMany(),
     prisma.schoolProfile.findFirst(),
     prisma.teacher.findMany({ orderBy: { order: 'asc' } }),
     prisma.facility.findMany({ orderBy: { order: 'asc' } }),
@@ -36,11 +33,10 @@ async function exportAll() {
     prisma.pPDBSetting.findFirst(),
     prisma.pPDBRegistration.findMany({ include: { documents: true } }),
     prisma.registrationDocument.findMany(),
-    prisma.contactMessage.findMany({ orderBy: { createdAt: 'desc' } }),
-    prisma.activityLog.findMany({ orderBy: { createdAt: 'desc' } })
+    prisma.contactMessage.findMany({ orderBy: { createdAt: 'desc' } })
   ]);
 
-  // Format JSON backup
+  // Format JSON backup (tanpa kredensial admin, log IP, atau pesan pribadi)
   const fullData = {
     exportDate: new Date().toISOString(),
     schoolProfile,
@@ -55,10 +51,7 @@ async function exportAll() {
     galleries,
     ppdbSetting,
     ppdbRegistrations,
-    registrationDocuments,
-    contactMessages,
-    activityLogs,
-    adminUsers: adminUsers.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, isActive: u.isActive }))
+    registrationDocuments
   };
 
   fs.writeFileSync('data/db.json', JSON.stringify(fullData, null, 2), 'utf8');

@@ -10,16 +10,13 @@ import {
   Award,
   BookOpen,
   Calendar,
-  CheckCircle2,
   ShieldCheck,
   AlertTriangle,
-  UserCheck,
   Sparkles,
   HeartHandshake,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface SubjectItem {
   code: string;

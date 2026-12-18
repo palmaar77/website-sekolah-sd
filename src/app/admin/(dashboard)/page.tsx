@@ -5,17 +5,12 @@ import Link from "next/link";
 import {
   Newspaper,
   Bell,
-  Image as ImageIcon,
   Users,
   UserCheck,
   Clock,
-  CheckCircle2,
-  XCircle,
-  FileText,
   ArrowUpRight,
   RefreshCw,
   PlusCircle,
-  ShieldAlert,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -64,9 +59,10 @@ export default function AdminDashboardPage() {
       const res = await fetch("/api/admin/overview");
       const data = await res.json();
       if (data.success) {
-        setStats(data.stats);
-        setRecentPPDB(data.recentPPDB || []);
-        setRecentLogs(data.recentLogs || []);
+        const payload = data.data ?? data;
+        setStats(payload.stats ?? null);
+        setRecentPPDB(payload.recentPPDB || []);
+        setRecentLogs(payload.recentLogs || []);
       }
     } catch (e) {
       console.error(e);
@@ -76,7 +72,10 @@ export default function AdminDashboardPage() {
   };
 
   React.useEffect(() => {
-    fetchOverview();
+    const timer = setTimeout(() => {
+      void fetchOverview();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const getStatusBadge = (status: string) => {

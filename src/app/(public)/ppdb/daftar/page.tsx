@@ -4,7 +4,6 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  UserCheck,
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
@@ -15,10 +14,7 @@ import {
   BookOpen,
   Lock,
   Save,
-  RotateCcw,
-  Sparkles,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +27,6 @@ export default function PPDBDaftarPage() {
   const router = useRouter();
 
   // Status Layanan Backend
-  const [isCheckingService, setIsCheckingService] = React.useState(true);
   const [isServiceOpen, setIsServiceOpen] = React.useState(true);
   const [serviceMessage, setServiceMessage] = React.useState("");
 
@@ -63,7 +58,6 @@ export default function PPDBDaftarPage() {
   // 1. Periksa status keaktifan layanan backend PPDB saat halaman dimuat
   React.useEffect(() => {
     async function checkServiceStatus() {
-      setIsCheckingService(true);
       try {
         const res = await fetch("/api/ppdb/setting");
         const json = await res.json();
@@ -77,8 +71,6 @@ export default function PPDBDaftarPage() {
         }
       } catch {
         // Fallback tetap izinkan jika server offline
-      } finally {
-        setIsCheckingService(false);
       }
     }
     checkServiceStatus();
@@ -86,35 +78,38 @@ export default function PPDBDaftarPage() {
 
   // 2. Pulihkan draft otomatis dari localStorage agar data tidak hilang saat reload
   React.useEffect(() => {
-    try {
-      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.fullName) setFullName(parsed.fullName);
-        if (parsed.nik) setNik(parsed.nik);
-        if (parsed.birthPlace) setBirthPlace(parsed.birthPlace);
-        if (parsed.birthDate) setBirthDate(parsed.birthDate);
-        if (parsed.gender) setGender(parsed.gender);
-        if (parsed.religion) setReligion(parsed.religion);
-        if (parsed.previousSchool) setPreviousSchool(parsed.previousSchool);
-        if (parsed.path) setPath(parsed.path);
-        if (parsed.parentName) setParentName(parsed.parentName);
-        if (parsed.parentPhone) setParentPhone(parsed.parentPhone);
-        if (parsed.parentJob) setParentJob(parsed.parentJob);
-        if (parsed.address) setAddress(parsed.address);
-        if (parsed.rt) setRt(parsed.rt);
-        if (parsed.rw) setRw(parsed.rw);
-        // Fallback kompatibilitas draf lama yang masih menggabungkan format RT/RW
-        if (!parsed.rt && !parsed.rw && parsed.rtRw) {
-          const parts = String(parsed.rtRw).split("/");
-          if (parts[0]) setRt(parts[0].trim());
-          if (parts[1]) setRw(parts[1].trim());
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.fullName) setFullName(parsed.fullName);
+          if (parsed.nik) setNik(parsed.nik);
+          if (parsed.birthPlace) setBirthPlace(parsed.birthPlace);
+          if (parsed.birthDate) setBirthDate(parsed.birthDate);
+          if (parsed.gender) setGender(parsed.gender);
+          if (parsed.religion) setReligion(parsed.religion);
+          if (parsed.previousSchool) setPreviousSchool(parsed.previousSchool);
+          if (parsed.path) setPath(parsed.path);
+          if (parsed.parentName) setParentName(parsed.parentName);
+          if (parsed.parentPhone) setParentPhone(parsed.parentPhone);
+          if (parsed.parentJob) setParentJob(parsed.parentJob);
+          if (parsed.address) setAddress(parsed.address);
+          if (parsed.rt) setRt(parsed.rt);
+          if (parsed.rw) setRw(parsed.rw);
+          // Fallback kompatibilitas draf lama yang masih menggabungkan format RT/RW
+          if (!parsed.rt && !parsed.rw && parsed.rtRw) {
+            const parts = String(parsed.rtRw).split("/");
+            if (parts[0]) setRt(parts[0].trim());
+            if (parts[1]) setRw(parts[1].trim());
+          }
+          if (parsed.village) setVillage(parsed.village);
+          if (parsed.district) setDistrict(parsed.district);
+          setHasDraft(true);
         }
-        if (parsed.village) setVillage(parsed.village);
-        if (parsed.district) setDistrict(parsed.district);
-        setHasDraft(true);
-      }
-    } catch { }
+      } catch { }
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   // 3. Simpan perubahan ke draft localStorage secara real-time

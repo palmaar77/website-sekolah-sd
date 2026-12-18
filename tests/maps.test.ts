@@ -38,5 +38,15 @@ describe("Google Maps URL Parser & Formatter", () => {
     assert.ok(dirUrl.includes("api=1&destination="));
     assert.ok(searchUrl.includes("api=1&query="));
   });
+
+  test("harus menolak iframe dengan URL javascript: atau domain asing bukan Google Maps", () => {
+    const xssIframe = parseGoogleMapsEmbedUrl('<iframe src="javascript:alert(1)"></iframe>', "SDN Harapan");
+    assert.match(xssIframe, /^https:\/\/maps\.google\.com\/maps\?q=/);
+    assert.ok(!xssIframe.includes("javascript:"));
+
+    const evilHost = parseGoogleMapsEmbedUrl("https://evil.example.com/phishing?q=1", "SDN Harapan");
+    assert.match(evilHost, /^https:\/\/maps\.google\.com\/maps\?q=/);
+    assert.ok(!evilHost.includes("evil.example.com"));
+  });
 });
 

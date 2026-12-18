@@ -1,26 +1,36 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { jwtVerify } from "jose";
 import { applySecurityHeaders } from "@/lib/security/headers";
 import { validateSameOrigin } from "@/lib/security/csrf";
+import {
+  AUTH_COOKIE_NAME,
+  STUDENT_COOKIE_NAME,
+  verifySessionToken,
+  verifyStudentSessionToken,
+} from "@/lib/auth/jwt";
 
-const AUTH_COOKIE_NAME = "sd_admin_session";
-const STUDENT_COOKIE_NAME = "sd_student_session";
-const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret-key-change-in-production-min32chars";
-const encodedKey = new TextEncoder().encode(JWT_SECRET);
+const ADMIN_ALLOWED_ROLES = new Set(["SUPER_ADMIN", "ADMIN", "STAFF"]);
 
-export async function middleware(request: NextRequest) {
+/**
+ * Next.js 16 Proxy Guard:
+ * 1. Proteksi CSRF & Same-Origin pada API Mutasi (kecuali webhook bertanda-tangan gateway)
+ * 2. Perlindungan rute Admin & Siswa (Optimistic Session Verification + Security Headers)
+ */
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 1. Validasi Proteksi CSRF & Origin pada API Mutasi (POST, PUT, PATCH, DELETE)
-  if (pathname.startsWith("/api/")) {
+  // Catatan: /api/payment/webhook diverifikasi menggunakan signature kriptografi Midtrans/Xendit
+  if (pathname.startsWith("/api/") && pathname !== "/api/payment/webhook") {
     const originCheck = validateSameOrigin(request);
     if (!originCheck.isValid) {
       const errorResponse = NextResponse.json(
         {
           success: false,
           code: "CSRF_ORIGIN_REJECTED",
-          message: originCheck.reason || "Permintaan ditolak karena tidak memenuhi kebijakan Same-Origin.",
+          message:
+            originCheck.reason ||
+            "Permintaan ditolak karena tidak memenuhi kebijakan Same-Origin.",
         },
         { status: 403 }
       );
@@ -39,15 +49,9 @@ export async function middleware(request: NextRequest) {
     let isAdminAuthenticated = false;
 
     if (adminToken) {
-      try {
-        const { payload } = await jwtVerify(adminToken, encodedKey, { algorithms: ["HS256"] });
-        // Verifikasi bahwa peran adalah Admin / Guru / Staf resmi, bukan Siswa
-        const role = payload.role as string;
-        if (role === "SUPER_ADMIN" || role === "ADMIN" || role === "STAFF") {
-          isAdminAuthenticated = true;
-        }
-      } catch {
-        isAdminAuthenticated = false;
+      const payload = await verifySessionToken(adminToken);
+      if (payload && ADMIN_ALLOWED_ROLES.has(payload.role)) {
+        isAdminAuthenticated = true;
       }
     }
 
@@ -101,32 +105,25 @@ export async function middleware(request: NextRequest) {
     let isStaffAuthenticated = false;
 
     if (studentToken) {
-      try {
-        const { payload } = await jwtVerify(studentToken, encodedKey, { algorithms: ["HS256"] });
-        if (payload.role === "STUDENT" && payload.registrationNumber) {
-          isStudentAuthenticated = true;
-        }
-      } catch {
-        isStudentAuthenticated = false;
+      const payload = await verifyStudentSessionToken(studentToken);
+      if (payload && payload.role === "STUDENT" && payload.registrationNumber) {
+        isStudentAuthenticated = true;
       }
     }
 
     if (adminToken) {
-      try {
-        const { payload } = await jwtVerify(adminToken, encodedKey, { algorithms: ["HS256"] });
-        const role = payload.role as string;
-        if (role === "SUPER_ADMIN" || role === "ADMIN" || role === "STAFF") {
-          isStaffAuthenticated = true;
-        }
-      } catch {
-        isStaffAuthenticated = false;
+      const payload = await verifySessionToken(adminToken);
+      if (payload && ADMIN_ALLOWED_ROLES.has(payload.role)) {
+        isStaffAuthenticated = true;
       }
     }
 
     // Jika sudah login siswa dan buka halaman login siswa -> alihkan ke dashboard siswa
     if (isStudentLoginPage) {
       if (isStudentAuthenticated) {
-        const redirectStudent = NextResponse.redirect(new URL("/siswa/dashboard", request.url));
+        const redirectStudent = NextResponse.redirect(
+          new URL("/siswa/dashboard", request.url)
+        );
         applySecurityHeaders(redirectStudent.headers);
         return redirectStudent;
       }

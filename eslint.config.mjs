@@ -20,6 +20,12 @@ const eslintConfig = defineConfig([
       "@next/next/no-img-element": "warn",
     },
   },
+  {
+    files: ["server.js", "scripts/**/*.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     ".next/**",
@@ -27,6 +33,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "tests/**",
+    "staging-deploy/**",
   ]),
 ]);
 

@@ -51,6 +51,16 @@ export function slugify(text: string): string {
 }
 
 /**
+ * Menghasilkan string acak aman menggunakan Web Crypto CSPRNG (OWASP A02)
+ */
+function getSecureRandomChars(length: number): string {
+  const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+/**
  * Generate nomor pendaftaran PPDB yang unik dan ramah dibaca
  * Format: PPDB-YYYY-XXXXX
  * Menggunakan CSPRNG (Cryptographically Secure Pseudo-Random Number Generator)
@@ -58,25 +68,7 @@ export function slugify(text: string): string {
  */
 export function generateRegistrationNumber(prefix = "PPDB"): string {
   const year = new Date().getFullYear();
-  let randomChars = "";
-  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-    const bytes = new Uint8Array(4);
-    crypto.getRandomValues(bytes);
-    randomChars = Array.from(bytes)
-      .map((b) => b.toString(36))
-      .join("")
-      .substring(0, 5)
-      .toUpperCase();
-  } else {
-    // Fallback yang tetap konsisten
-    randomChars = Math.random().toString(36).substring(2, 7).toUpperCase();
-  }
-
-  // Pastikan panjang tepat 5 karakter
-  if (randomChars.length < 5) {
-    randomChars = randomChars.padEnd(5, "X");
-  }
-
+  const randomChars = getSecureRandomChars(5);
   return `${prefix}-${year}-${randomChars}`;
 }
 
@@ -162,6 +154,8 @@ export function generateStrukNumber(invoiceNumber?: string, receiptNumber?: stri
     return invoiceNumber.replace(/^INV-/i, "STR-");
   }
   const currentYear = new Date().getFullYear();
-  const randomDigits = Math.floor(10000 + Math.random() * 90000);
+  const bytes = new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  const randomDigits = 10000 + (bytes[0] % 90000);
   return `STR-${currentYear}-${randomDigits}`;
 }

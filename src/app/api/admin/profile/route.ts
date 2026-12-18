@@ -3,13 +3,14 @@ import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { schoolProfileSchema } from "@/lib/validations/profile";
 import { logActivity } from "@/lib/audit";
-import { sanitizeInput, sanitizeObject } from "@/lib/security/sanitize";
+import { sanitizeInput, sanitizeObject, sanitizeSafeUrl } from "@/lib/security/sanitize";
 import { apiSuccess, handleApiError } from "@/lib/api-response";
 import { parseGoogleMapsEmbedUrl } from "@/lib/maps";
 import { SCHOOL_CONFIG } from "@/config/school";
 
 export async function GET() {
   try {
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     let profile = await prisma.schoolProfile.findUnique({
       where: { id: "default-profile" },
     });
@@ -52,6 +53,10 @@ export async function PUT(request: NextRequest) {
       goals: sanitizeInput(data.goals),
       principalName: sanitizeInput(data.principalName),
       principalMessage: sanitizeInput(data.principalMessage),
+      principalPhoto: sanitizeSafeUrl(data.principalPhoto),
+      facebookUrl: sanitizeSafeUrl(data.facebookUrl),
+      instagramUrl: sanitizeSafeUrl(data.instagramUrl),
+      youtubeUrl: sanitizeSafeUrl(data.youtubeUrl),
       mapEmbedUrl: cleanMapUrl,
     };
 

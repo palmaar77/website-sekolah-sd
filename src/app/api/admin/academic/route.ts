@@ -15,6 +15,7 @@ import {
 
 export async function GET() {
   try {
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     const [calendars, extracurriculars, achievements] = await Promise.all([
       prisma.academicCalendar.findMany({
         orderBy: { eventDate: "asc" },

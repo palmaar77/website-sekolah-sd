@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { PlusCircle, Edit2, Trash2, Users, Upload, CheckCircle } from "lucide-react";
+import { PlusCircle, Edit2, Trash2, Upload } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,7 +53,10 @@ export default function AdminTeachersPage() {
   };
 
   React.useEffect(() => {
-    fetchTeachers();
+    const timer = setTimeout(() => {
+      void fetchTeachers();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleOpenCreate = () => {

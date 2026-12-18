@@ -7,12 +7,10 @@ import {
   GraduationCap,
   ArrowLeft,
   ArrowRight,
-  ShieldCheck,
   AlertCircle,
   HelpCircle,
   Phone,
   FileText,
-  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

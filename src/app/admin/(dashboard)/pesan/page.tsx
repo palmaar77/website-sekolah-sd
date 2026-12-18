@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Mail, CheckCircle, Trash2, ExternalLink, Clock, Phone } from "lucide-react";
+import { Trash2, Phone } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +38,10 @@ export default function AdminMessagesPage() {
   };
 
   React.useEffect(() => {
-    fetchMessages();
+    const timer = setTimeout(() => {
+      void fetchMessages();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleToggleRead = async (id: string, currentStatus: boolean) => {

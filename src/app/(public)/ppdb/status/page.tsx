@@ -9,14 +9,9 @@ import {
   Clock,
   AlertCircle,
   XCircle,
-  ShieldCheck,
-  User,
-  Calendar,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { formatDateIndo } from "@/lib/utils";
 import { SCHOOL_CONFIG } from "@/config/school";
 
@@ -36,13 +31,11 @@ export default function PPDBStatusPage() {
   const [isSearching, setIsSearching] = React.useState(false);
   const [result, setResult] = React.useState<StatusResult | null>(null);
   const [errorMsg, setErrorMsg] = React.useState("");
-  const [hasSearched, setHasSearched] = React.useState(false);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
     setResult(null);
-    setHasSearched(true);
     setIsSearching(true);
 
     try {

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { ppdbRegistrationSchema } from "@/lib/validations/ppdb";
-import { checkRateLimit } from "@/lib/rate-limit";
-import { sanitizeInput } from "@/lib/security/sanitize";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { sanitizeInput, maskNIK } from "@/lib/security/sanitize";
 import {
   apiBadRequest,
   apiCreated,
@@ -16,7 +16,7 @@ import prisma from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "local-ip";
+    const ip = getClientIp(request);
     // Limit: 5 pendaftaran per jam per IP
     const rateCheck = checkRateLimit(`ppdb:${ip}`, { limit: 5, windowMs: 60 * 60 * 1000 });
     if (!rateCheck.success) {
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       {
         registrationNumber: registration.registrationNumber,
         fullName: registration.fullName,
-        nik: registration.nik,
+        nik: maskNIK(registration.nik),
         path: registration.path,
         status: registration.status,
         createdAt: registration.createdAt,

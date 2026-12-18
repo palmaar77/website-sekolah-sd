@@ -1,12 +1,13 @@
 import { NextRequest } from "next/server";
-import { getPaymentByInvoice } from "@/lib/services/payments";
+import { getPaymentByInvoice, maskPublicPayment } from "@/lib/services/payments";
 import { createGatewayCheckout } from "@/lib/payment/gateway";
+import { getSession } from "@/lib/auth/session";
 import { apiSuccess, apiNotFound, handleApiError } from "@/lib/api-response";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   context: { params: Promise<{ invoiceNumber: string }> }
 ) {
   try {
@@ -14,17 +15,23 @@ export async function GET(
     const payment = getPaymentByInvoice(invoiceNumber);
 
     if (!payment) {
-      return apiNotFound(`Faktur pembayaran dengan nomor ${invoiceNumber} tidak ditemukan.`);
+      return apiNotFound(
+        `Faktur pembayaran dengan nomor ${invoiceNumber} tidak ditemukan.`
+      );
     }
+
+    const adminSession = await getSession();
+    const isAdmin =
+      Boolean(adminSession) &&
+      ["SUPER_ADMIN", "ADMIN", "STAFF"].includes(adminSession!.role);
 
     const checkout = await createGatewayCheckout(payment);
 
     return apiSuccess({
-      transaction: payment,
+      transaction: isAdmin ? payment : maskPublicPayment(payment),
       checkout,
     });
   } catch (error) {
     return handleApiError(error, "Gagal memuat detail tagihan pembayaran");
   }
 }
-

@@ -7,14 +7,7 @@ import {
   Share2,
   Copy,
   Check,
-  X,
   FileText,
-  CheckCircle2,
-  Clock,
-  Sparkles,
-  Receipt,
-  Download,
-  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PaymentTransaction } from "@/lib/services/payments";
@@ -35,6 +28,8 @@ export function StrukPembayaran({
   const [copiedText, setCopiedText] = React.useState(false);
   const isSuccess = transaction.status === "SUCCESS";
   const strukNumber = generateStrukNumber(transaction.invoiceNumber, transaction.receiptNumber);
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://sdharapanbangsa.my.id").replace(/\/$/, "");
+  const cleanDisplayDomain = appBaseUrl.replace(/^https?:\/\//, "");
 
   const handlePrint = () => {
     if (typeof window === "undefined") return;
@@ -76,7 +71,7 @@ Status       : ${isSuccess ? "*** LUNAS (PAID) ***" : transaction.status}
 Ref ID       : ${transaction.gatewayTransactionId}
 ------------------------------------------------
 Validasi Online:
-https://website-sekolah-sd.vercel.app/pembayaran/struk/${transaction.invoiceNumber}
+${appBaseUrl}/pembayaran/struk/${transaction.invoiceNumber}
 ================================================
 Simpan struk ini sebagai bukti transaksi sah.
 Terima kasih telah membayar tepat waktu.
@@ -90,9 +85,10 @@ Terima kasih telah membayar tepat waktu.
     }
   };
 
-  const waTarget = transaction.parentPhone.replace(/\D/g, "");
+  const hasMaskedPhone = transaction.parentPhone.includes("*");
+  const waTarget = hasMaskedPhone ? "" : transaction.parentPhone.replace(/\D/g, "");
   const waUrl = getWhatsAppUrl(
-    `Halo Bpk/Ibu ${transaction.parentName}, berikut adalah *Struk Bukti Pembayaran Resmi SD Negeri Harapan Bangsa*:\n\n` +
+    `Halo Bpk/Ibu ${transaction.parentName}, berikut adalah *Struk Bukti Pembayaran Resmi ${SCHOOL_CONFIG.name}*:\n\n` +
       `• No. Struk: *${strukNumber}*\n` +
       `• No. Invoice: *${transaction.invoiceNumber}*\n` +
       `• Siswa: *${transaction.studentName}* (${transaction.studentClass})\n` +
@@ -100,7 +96,7 @@ Terima kasih telah membayar tepat waktu.
       `• Total: *${formatRupiah(transaction.totalAmount)}*\n` +
       `• Status: *${isSuccess ? "LUNAS (PAID)" : transaction.status}*\n` +
       `• Waktu: ${formatDateIndo(transaction.paidAt || transaction.createdAt, true)}\n\n` +
-      `Lihat & Cetak Struk Asli:\nhttps://website-sekolah-sd.vercel.app/pembayaran/struk/${transaction.invoiceNumber}`,
+      `Lihat & Cetak Struk Asli:\n${appBaseUrl}/pembayaran/struk/${transaction.invoiceNumber}`,
     waTarget || SCHOOL_CONFIG.whatsapp
   );
 
@@ -294,7 +290,7 @@ Terima kasih telah membayar tepat waktu.
         </p>
         <p>Simpan struk ini sebagai bukti pembayaran elektronik yang sah.</p>
         <p className="text-[9px] text-slate-400 pt-0.5">
-          website-sekolah-sd.vercel.app
+          {cleanDisplayDomain}
         </p>
       </div>
     </div>

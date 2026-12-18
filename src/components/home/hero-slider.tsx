@@ -75,7 +75,6 @@ export function HeroSlider({
 
     // Hormati preferensi sistem jika pengguna mematikan animasi
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setIsPlaying(false);
       return;
     }
 

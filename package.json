@@ -4,16 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && next build --webpack",
     "start": "next start",
     "postinstall": "prisma generate",
-    "deploy": "vercel --prod",
     "lint": "eslint",
     "seed": "node --experimental-strip-types prisma/seed.ts",
     "test": "node --test --experimental-strip-types tests/**/*.test.ts"
-  },
-  "prisma": {
-    "seed": "node --experimental-strip-types prisma/seed.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
@@ -23,7 +19,7 @@
     "clsx": "^2.1.1",
     "jose": "^6.2.12",
     "lucide-react": "^1.56.0",
-    "next": "^16.4.3",
+    "next": "^16.5.3",
     "postcss": "^8.5.33",
     "prisma": "^6.19.3",
     "react": "19.3.0",
@@ -39,9 +35,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.4.3",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
-    "typescript": "^5",
-    "vercel": "^64.0.2"
+    "typescript": "^5"
   }
 }

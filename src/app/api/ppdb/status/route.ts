@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { checkPPDBStatusSchema } from "@/lib/validations/ppdb";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getPPDBRegistrationByNumber } from "@/lib/storage/db";
 import prisma from "@/lib/prisma";
 import {
@@ -11,10 +11,21 @@ import {
   handleApiError,
 } from "@/lib/api-response";
 
+function normalizeIndonesianPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("62") && digits.length >= 10) {
+    return `0${digits.slice(2)}`;
+  }
+  return digits;
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "local-ip";
-    const rateCheck = checkRateLimit(`ppdb-status:${ip}`, { limit: 15, windowMs: 15 * 60 * 1000 });
+    const ip = getClientIp(request);
+    const rateCheck = checkRateLimit(`ppdb-status:${ip}`, {
+      limit: 15,
+      windowMs: 15 * 60 * 1000,
+    });
     if (!rateCheck.success) {
       return apiTooManyRequests("Terlalu banyak permintaan. Silakan tunggu beberapa menit.");
     }
@@ -29,34 +40,53 @@ export async function POST(request: NextRequest) {
     const { registrationNumber, parentPhone } = parsed.data;
     const cleanReg = registrationNumber.trim().toUpperCase();
 
-    // 1. Cari di persistent storage
-    let registration: any = getPPDBRegistrationByNumber(cleanReg);
+    // 1. Cari di Prisma terlebih dahulu, lalu fallback ke persistent storage
+    let registration: {
+      registrationNumber: string;
+      fullName: string;
+      gender: string;
+      path: string;
+      status: string;
+      parentPhone: string;
+      verificationNotes?: string | null;
+      createdAt: Date | string;
+    } | null = null;
 
-    // 2. Jika tidak ada di storage lokal, coba cari di Prisma
+    try {
+      registration = await prisma.pPDBRegistration.findUnique({
+        where: { registrationNumber: cleanReg },
+        select: {
+          registrationNumber: true,
+          fullName: true,
+          gender: true,
+          path: true,
+          status: true,
+          parentPhone: true,
+          verificationNotes: true,
+          createdAt: true,
+        },
+      });
+    } catch {
+      // Prisma offline
+    }
+
     if (!registration) {
-      try {
-        registration = await prisma.pPDBRegistration.findUnique({
-          where: { registrationNumber: cleanReg },
-        });
-      } catch {
-        // Prisma offline
-      }
+      registration = getPPDBRegistrationByNumber(cleanReg);
     }
 
     if (!registration) {
       return apiNotFound("Nomor registrasi tidak ditemukan dalam basis data pendaftaran.");
     }
 
-    // Verifikasi kecocokan nomor telepon untuk melindungi data privasi siswa (OWASP A01: Broken Access Control)
-    const phoneInputClean = parentPhone.replace(/\D/g, "");
-    const dbPhoneClean = (registration.parentPhone || "").replace(/\D/g, "");
+    // 2. Verifikasi ketat kecocokan nomor telepon
+    const normalizedInput = normalizeIndonesianPhone(parentPhone);
+    const normalizedDb = normalizeIndonesianPhone(registration.parentPhone || "");
 
-    const isPhoneMatch =
-      phoneInputClean === dbPhoneClean ||
-      dbPhoneClean.endsWith(phoneInputClean) ||
-      phoneInputClean.endsWith(dbPhoneClean);
-
-    if (!isPhoneMatch) {
+    if (
+      normalizedInput.length < 8 ||
+      normalizedDb.length < 8 ||
+      normalizedInput !== normalizedDb
+    ) {
       return apiBadRequest("Nomor registrasi atau kontak verifikasi tidak sesuai.");
     }
 

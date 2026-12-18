@@ -8,11 +8,12 @@ import {
   getGalleryCategories,
   createGallery,
 } from "@/lib/storage/db";
-import { sanitizeInput } from "@/lib/security/sanitize";
-import { apiCreated, apiSuccess, handleApiError } from "@/lib/api-response";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
+import { apiBadRequest, apiCreated, apiSuccess, handleApiError } from "@/lib/api-response";
 
 export async function GET(request: NextRequest) {
   try {
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     const category = request.nextUrl.searchParams.get("category");
 
     // Ambil data kategori dan item galeri dari persistent storage
@@ -106,14 +107,18 @@ export async function POST(request: NextRequest) {
 
     const finalCategoryId = cat ? cat.id : parsed.data.categoryId;
 
-    // Sanitasi judul dan deskripsi galeri (OWASP A03)
+    // Validasi URL gambar & sanitasi teks galeri (OWASP A03)
+    const safeImageUrl = sanitizeSafeUrl(parsed.data.imageUrl);
+    if (!safeImageUrl) {
+      return apiBadRequest("URL foto galeri tidak valid atau menggunakan protokol yang dilarang.");
+    }
     const cleanTitle = sanitizeInput(parsed.data.title);
     const cleanDescription = parsed.data.description ? sanitizeInput(parsed.data.description) : null;
 
     // Simpan ke sistem penyimpanan nyata (persistent file-backed DB)
     const item = createGallery({
       title: cleanTitle,
-      imageUrl: parsed.data.imageUrl.trim(),
+      imageUrl: safeImageUrl,
       description: cleanDescription,
       categoryId: finalCategoryId,
       isFeatured: parsed.data.isFeatured ?? true,

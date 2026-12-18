@@ -12,6 +12,8 @@ export interface SecurityHeader {
   value: string;
 }
 
+const isDev = process.env.NODE_ENV === "development";
+
 /**
  * Daftar header keamanan HTTP sesuai rekomendasi OWASP Secure Headers Project
  */
@@ -51,19 +53,22 @@ export const SECURITY_HEADERS: SecurityHeader[] = [
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
   },
-  // 8. Content Security Policy (CSP): batasi sumber skrip, gambar, dan gaya
+  // 8. Content Security Policy (CSP): hilangkan 'unsafe-eval' di produksi dan batasi origin aktif
   {
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+      `script-src 'self'${isDev ? " 'unsafe-eval'" : ""} 'unsafe-inline'`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://images.unsplash.com https://*.unsplash.com",
-      "connect-src 'self' https:",
+      "img-src 'self' data: blob: https://images.unsplash.com https://*.unsplash.com https://api.qrserver.com",
+      "frame-src 'self' https://www.google.com https://maps.google.com",
+      "connect-src 'self' https://app.midtrans.com https://app.sandbox.midtrans.com https://api.xendit.co",
+      "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
+      ...(isDev ? [] : ["upgrade-insecure-requests"]),
     ].join("; "),
   },
 ];

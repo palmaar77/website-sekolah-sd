@@ -3,7 +3,6 @@
 import * as React from "react";
 import {
   PlusCircle,
-  Calendar as CalendarIcon,
   Trash2,
   AlertCircle,
   CheckCircle2,
@@ -84,7 +83,10 @@ export default function AdminAcademicPage() {
   };
 
   React.useEffect(() => {
-    fetchData();
+    const timer = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleAddCalendar = async (e: React.FormEvent) => {

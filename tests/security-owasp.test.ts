@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -7,6 +8,7 @@ import {
 import {
   escapeHtml,
   sanitizeInput,
+  sanitizeSafeUrl,
   sanitizeObject,
   sanitizeCsvCell,
   maskNIK,
@@ -14,6 +16,11 @@ import {
   maskEmail,
 } from "../src/lib/security/sanitize.ts";
 import { validateSameOrigin } from "../src/lib/security/csrf.ts";
+import { verifyFileMagicBytes } from "../src/lib/security/file-validation.ts";
+import {
+  verifyMidtransSignature,
+  verifyXenditCallbackToken,
+} from "../src/lib/payment/gateway.ts";
 import {
   apiSuccess,
   apiCreated,
@@ -141,10 +148,100 @@ describe("OWASP CSRF & Same-Origin Validation", () => {
     const fakeReq = {
       method: "POST",
       headers,
-    } as any;
+    } as unknown as Parameters<typeof validateSameOrigin>[0];
     const result = validateSameOrigin(fakeReq);
     assert.equal(result.isValid, false);
     assert.ok(result.reason?.includes("Origin tidak cocok"));
+  });
+
+  it("harus MEMBLOKIR mutasi di mode production bila tidak ada header Origin, Referer, atau Sec-Fetch-Site", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const prevNodeEnv = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      const headers = new Headers();
+      headers.set("host", "sdharapanbangsa.my.id");
+      const fakeReq = {
+        method: "POST",
+        headers,
+      } as unknown as Parameters<typeof validateSameOrigin>[0];
+      const result = validateSameOrigin(fakeReq);
+      assert.equal(result.isValid, false);
+    } finally {
+      if (prevNodeEnv === undefined) {
+        delete env.NODE_ENV;
+      } else {
+        env.NODE_ENV = prevNodeEnv;
+      }
+    }
+  });
+});
+
+describe("URL Sanitizer, Upload Magic Bytes, dan Verifikasi Webhook", () => {
+  it("sanitizeSafeUrl mengizinkan URL lokal/HTTPS/gambar raster aman dan menolak payload XSS", () => {
+    assert.equal(sanitizeSafeUrl("/uploads/qris-kode.png"), "/uploads/qris-kode.png");
+    assert.equal(sanitizeSafeUrl("https://sdharapanbangsa.my.id/foto.webp"), "https://sdharapanbangsa.my.id/foto.webp");
+    assert.ok(sanitizeSafeUrl("data:image/png;base64,iVBORw0KGgo=")?.startsWith("data:image/png"));
+
+    assert.equal(sanitizeSafeUrl("javascript:alert(1)"), null);
+    assert.equal(sanitizeSafeUrl("vbscript:msgbox(1)"), null);
+    assert.equal(sanitizeSafeUrl("data:text/html,<script>alert(1)</script>"), null);
+    assert.equal(sanitizeSafeUrl("data:image/svg+xml;base64,PHN2Zz4="), null);
+    assert.equal(sanitizeSafeUrl("//evil.example.com/payload.png"), null);
+  });
+
+  it("verifyFileMagicBytes memvalidasi header biner asli dan menolak script berkedok gambar", () => {
+    assert.equal(verifyFileMagicBytes(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]), "image/png"), true);
+    assert.equal(verifyFileMagicBytes(Buffer.from([0xff, 0xd8, 0xff, 0xe0]), "image/jpeg"), true);
+    assert.equal(verifyFileMagicBytes(Buffer.from("GIF89a"), "image/gif"), true);
+    assert.equal(verifyFileMagicBytes(Buffer.from("RIFF1234WEBP"), "image/webp"), true);
+    assert.equal(verifyFileMagicBytes(Buffer.from("%PDF-1.7\n"), "application/pdf"), true);
+
+    assert.equal(verifyFileMagicBytes(Buffer.from("<script>alert(1)</script>"), "image/png"), false);
+    assert.equal(verifyFileMagicBytes(Buffer.from("<svg onload=alert(1)>"), "image/jpeg"), false);
+    assert.equal(verifyFileMagicBytes(Buffer.from("<svg></svg>"), "image/svg+xml"), false);
+  });
+
+  it("verifyMidtransSignature dan verifyXenditCallbackToken memvalidasi tanda tangan webhook secara aman", () => {
+    const prevMidtrans = process.env.MIDTRANS_SERVER_KEY;
+    const prevXendit = process.env.XENDIT_CALLBACK_TOKEN;
+    try {
+      process.env.MIDTRANS_SERVER_KEY = "test-midtrans-server-key";
+      const validSig = crypto
+        .createHash("sha512")
+        .update("INV-2026-001200352500.00test-midtrans-server-key")
+        .digest("hex");
+
+      assert.equal(
+        verifyMidtransSignature({
+          orderId: "INV-2026-001",
+          statusCode: "200",
+          grossAmount: "352500.00",
+          signatureKey: validSig,
+        }),
+        true
+      );
+      assert.equal(
+        verifyMidtransSignature({
+          orderId: "INV-2026-001",
+          statusCode: "200",
+          grossAmount: "100.00",
+          signatureKey: validSig,
+        }),
+        false
+      );
+
+      process.env.XENDIT_CALLBACK_TOKEN = "secret-xendit-cb-token";
+      assert.equal(verifyXenditCallbackToken("secret-xendit-cb-token"), true);
+      assert.equal(verifyXenditCallbackToken("wrong-token"), false);
+      assert.equal(verifyXenditCallbackToken(null), false);
+    } finally {
+      if (prevMidtrans === undefined) delete process.env.MIDTRANS_SERVER_KEY;
+      else process.env.MIDTRANS_SERVER_KEY = prevMidtrans;
+
+      if (prevXendit === undefined) delete process.env.XENDIT_CALLBACK_TOKEN;
+      else process.env.XENDIT_CALLBACK_TOKEN = prevXendit;
+    }
   });
 });
 

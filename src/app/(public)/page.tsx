@@ -11,13 +11,9 @@ import {
   ArrowRight,
   Calendar,
   Phone,
-  MapPin,
-  Clock,
-  CheckCircle2,
   ChevronRight,
   Bell,
   Star,
-  Quote,
   Smartphone,
   Image as ImageIcon,
   MessageCircle,
@@ -33,7 +29,6 @@ import {
 } from "@/lib/storage/db";
 import {
   SCHOOL_CONFIG,
-  formatAccreditationText,
   cleanDemoMarkers,
 } from "@/config/school";
 import { HeroSlider } from "@/components/home/hero-slider";
@@ -47,7 +42,6 @@ export default async function HomePage() {
   let latestNews: any[] = [];
   let announcements: any[] = [];
   let featuredGalleries: any[] = [];
-  let ekskuls: any[] = [];
   let calendars: any[] = [];
 
   // Ambil pengaturan PPDB nyata dari persistent storage
@@ -61,7 +55,7 @@ export default async function HomePage() {
       profile = await prisma.schoolProfile.findFirst();
     }
 
-    [latestNews, announcements, featuredGalleries, ekskuls, calendars] = await Promise.all([
+    [latestNews, announcements, featuredGalleries, calendars] = await Promise.all([
       prisma.news.findMany({
         where: { status: "PUBLISHED" },
         orderBy: { publishedAt: "desc" },
@@ -77,16 +71,12 @@ export default async function HomePage() {
         take: 6,
         include: { category: true },
       }),
-      prisma.extracurricular.findMany({
-        where: { isActive: true },
-        take: 4,
-      }),
       prisma.academicCalendar.findMany({
         orderBy: { eventDate: "asc" },
         take: 4,
       }),
     ]);
-  } catch (err) {
+  } catch {
     // Graceful fallback if database connection is pending
   }
 
@@ -106,7 +96,6 @@ export default async function HomePage() {
   const studentCount = profile?.studentCount || 480;
   const teacherCount = profile?.teacherCount || 28;
   const classroomCount = profile?.classroomCount || 18;
-  const accreditation = profile?.accreditation || SCHOOL_CONFIG.accreditationGrade;
 
   return (
     <div className="flex flex-col min-h-screen">

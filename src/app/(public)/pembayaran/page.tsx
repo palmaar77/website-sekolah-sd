@@ -2,23 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   CreditCard,
   CheckCircle2,
-  Clock,
-  Sparkles,
   ArrowRight,
   ShieldCheck,
   Building,
   HelpCircle,
   Copy,
   Check,
-  QrCode,
   Printer,
-  ChevronRight,
   X,
-  FileText,
   AlertCircle,
   History,
   Receipt,
@@ -28,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import type { PaymentTransaction, PaymentMethod, PaymentType } from "@/lib/services/payments";
-import { formatRupiah, formatDateIndo } from "@/lib/utils";
+import { formatRupiah } from "@/lib/utils";
 import { SCHOOL_CONFIG } from "@/config/school";
 import { StrukPembayaran } from "@/components/payment/StrukPembayaran";
 
@@ -72,7 +67,6 @@ const PRESET_STUDENTS = [
 ];
 
 function PembayaranContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   // State Formulir
@@ -155,7 +149,10 @@ function PembayaranContent() {
 
     const strukParam = searchParams.get("struk");
     if (strukParam) {
-      fetchAndOpenStruk(strukParam);
+      const timer = setTimeout(() => {
+        void fetchAndOpenStruk(strukParam);
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [searchParams, fetchAndOpenStruk]);
 
@@ -259,6 +256,11 @@ function PembayaranContent() {
       if (res.ok && json.success) {
         setSimulationSuccess(true);
         setCreatedTransaction(json.data);
+      } else {
+        alert(
+          json.message ||
+            "Simulasi pembayaran hanya tersedia untuk administrator sekolah."
+        );
       }
     } catch {
       alert("Gagal mensimulasikan pembayaran.");

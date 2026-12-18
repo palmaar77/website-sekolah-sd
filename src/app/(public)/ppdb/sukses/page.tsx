@@ -7,10 +7,7 @@ import {
   CheckCircle2,
   Printer,
   Search,
-  ArrowRight,
   GraduationCap,
-  Calendar,
-  AlertCircle,
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

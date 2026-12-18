@@ -1,8 +1,7 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { getPublishedNews } from "@/lib/storage/db";
-import { Search, Calendar, User, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Search, Calendar, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatDateIndo } from "@/lib/utils";
 
 export const metadata = {
@@ -58,7 +57,7 @@ export default async function BeritaPage({
         distinct: ["category"],
       }),
     ]);
-  } catch (err) {
+  } catch {
     // Database offline, ambil dari sistem penyimpanan nyata (Persistent Storage)
     const storageResult = getPublishedNews({
       q,

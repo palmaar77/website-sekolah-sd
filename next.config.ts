@@ -4,9 +4,6 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Sembunyikan header X-Powered-By untuk mitigasi OWASP A05 (Security Misconfiguration)
   poweredByHeader: false,
-  experimental: {
-    agentUpgrade: "security",
-  },
   // Konfigurasi Security Headers bawaan Next.js
   async headers() {
     return [

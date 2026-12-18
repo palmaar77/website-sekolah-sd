@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Lock, ShieldCheck, CheckCircle2, AlertCircle, Clock, User } from "lucide-react";
+import { Lock, CheckCircle2, AlertCircle, Clock, User } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,13 +30,19 @@ export default function AdminSettingsPage() {
     fetch("/api/auth/me")
       .then((res) => res.json())
       .then((data) => {
-        if (data.success) setAdminUser(data.user);
+        if (data.success) {
+          const payload = data.data ?? data;
+          setAdminUser(payload.user ?? null);
+        }
       });
 
     fetch("/api/admin/overview")
       .then((res) => res.json())
       .then((data) => {
-        if (data.success) setLogs(data.recentLogs || []);
+        if (data.success) {
+          const payload = data.data ?? data;
+          setLogs(payload.recentLogs || []);
+        }
       });
   }, []);
 

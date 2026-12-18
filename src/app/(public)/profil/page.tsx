@@ -1,14 +1,9 @@
 import prisma from "@/lib/prisma";
 import {
-  GraduationCap,
   Target,
   Compass,
   History,
-  Building,
-  Users,
   CheckCircle2,
-  Award,
-  Layers,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import {
@@ -46,7 +41,7 @@ export default async function ProfilPage() {
         orderBy: { order: "asc" },
       }),
     ]);
-  } catch (err) {
+  } catch {
     // Graceful fallback
   }
 

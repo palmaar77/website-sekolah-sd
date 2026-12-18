@@ -11,31 +11,23 @@ import {
   Printer,
   Download,
   Plus,
-  ArrowRight,
   TrendingUp,
-  Wallet,
-  Building,
-  RefreshCw,
   X,
-  FileCheck,
   Check,
   ShieldCheck,
   QrCode,
   Upload,
   Image as ImageIcon,
   Trash2,
-  HelpCircle,
   Sparkles,
   Receipt,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import type {
   PaymentTransaction,
-  PaymentStatus,
   PaymentType,
   PaymentMethod,
   SchoolQRISSetting,
@@ -56,7 +48,7 @@ export default function AdminPembayaranPage() {
   const [manualStudentName, setManualStudentName] = React.useState("");
   const [manualStudentClass, setManualStudentClass] = React.useState("Kelas 1-A");
   const [manualParentName, setManualParentName] = React.useState("");
-  const [manualParentPhone, setManualParentPhone] = React.useState("081234567890");
+  const [manualParentPhone] = React.useState("081234567890");
   const [manualType, setManualType] = React.useState<PaymentType>("SPP");
   const [manualPeriod, setManualPeriod] = React.useState("Juli 2026");
   const [manualAmount, setManualAmount] = React.useState(350000);
@@ -78,7 +70,6 @@ export default function AdminPembayaranPage() {
       "Buka aplikasi mobile banking atau e-wallet (BCA, Mandiri, BRI, BNI, GoPay, OVO, ShopeePay, DANA), lalu pindai kode QRIS di atas.",
     updatedAt: new Date().toISOString(),
   });
-  const [qrisLoading, setQrisLoading] = React.useState(false);
   const [qrisSaving, setQrisSaving] = React.useState(false);
   const [qrisFeedback, setQrisFeedback] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
   const [qrisInputMode, setQrisInputMode] = React.useState<"UPLOAD" | "URL" | "DYNAMIC">("UPLOAD");
@@ -87,7 +78,6 @@ export default function AdminPembayaranPage() {
   const [qrisFile, setQrisFile] = React.useState<File | null>(null);
 
   const fetchQrisSetting = React.useCallback(() => {
-    setQrisLoading(true);
     fetch("/api/admin/payment/qris")
       .then((res) => res.json())
       .then((json) => {
@@ -107,14 +97,16 @@ export default function AdminPembayaranPage() {
           }
         }
       })
-      .catch(() => {})
-      .finally(() => setQrisLoading(false));
+      .catch(() => {});
   }, []);
 
   React.useEffect(() => {
     if (isQrisModalOpen) {
-      fetchQrisSetting();
-      setQrisFeedback(null);
+      const timer = setTimeout(() => {
+        fetchQrisSetting();
+        setQrisFeedback(null);
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [isQrisModalOpen, fetchQrisSetting]);
 
@@ -267,7 +259,10 @@ export default function AdminPembayaranPage() {
   }, [searchQuery, statusFilter, typeFilter]);
 
   React.useEffect(() => {
-    fetchPayments();
+    const timer = setTimeout(() => {
+      fetchPayments();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchPayments]);
 
   // Hitung Statistik Keuangan

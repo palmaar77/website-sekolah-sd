@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { newsSchema } from "@/lib/validations/news";
 import { logActivity } from "@/lib/audit";
 import { getAllNews, createNews } from "@/lib/storage/db";
-import { sanitizeInput } from "@/lib/security/sanitize";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
 import { apiCreated, apiSuccess, handleApiError } from "@/lib/api-response";
 import prisma from "@/lib/prisma";
 
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       title: cleanTitle,
       excerpt: cleanExcerpt,
       content: cleanContent,
-      coverImage: data.coverImage || null,
+      coverImage: sanitizeSafeUrl(data.coverImage),
       category: data.category,
       status: data.status,
       isFeatured: data.isFeatured,

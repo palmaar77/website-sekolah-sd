@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { contactMessageSchema } from "@/lib/validations/contact";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { sanitizeInput } from "@/lib/security/sanitize";
 import {
   apiBadRequest,
@@ -12,7 +12,7 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "local-ip";
+    const ip = getClientIp(request);
     const rateCheck = checkRateLimit(`contact:${ip}`, { limit: 5, windowMs: 10 * 60 * 1000 });
     if (!rateCheck.success) {
       return apiTooManyRequests("Terlalu banyak pesan terkirim. Silakan tunggu beberapa menit.");

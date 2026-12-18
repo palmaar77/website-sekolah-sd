@@ -8,12 +8,10 @@ import {
   LogOut,
   CheckCircle2,
   Clock,
-  AlertCircle,
   XCircle,
   Printer,
   Calendar,
   User,
-  MapPin,
   Phone,
   FileCheck,
   ShieldCheck,
@@ -22,7 +20,6 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { formatDateIndo } from "@/lib/utils";
 import { SCHOOL_CONFIG } from "@/config/school";
 

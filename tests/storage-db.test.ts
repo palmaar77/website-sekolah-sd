@@ -1,5 +1,12 @@
-import { test, describe, before } from "node:test";
+import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
+import fs from "fs";
+import os from "os";
+import path from "path";
+
+const tempTestDir = fs.mkdtempSync(path.join(os.tmpdir(), "sekolah-db-test-"));
+process.env.SCHOOL_DATA_DIR = tempTestDir;
+
 import {
   getPPDBSetting,
   updatePPDBSetting,
@@ -125,5 +132,11 @@ describe("Sistem Penyimpanan Nyata (Persistent DB)", () => {
 
     const deleted = deleteGallery(newPhoto.id);
     assert.equal(deleted, true);
+  });
+
+  after(() => {
+    try {
+      fs.rmSync(tempTestDir, { recursive: true, force: true });
+    } catch {}
   });
 });

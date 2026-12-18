@@ -6,14 +6,10 @@ import {
   Calendar,
   User,
   ArrowLeft,
-  Share2,
-  Clock,
   ChevronRight,
   Eye,
-  BookOpen,
 } from "lucide-react";
 import { formatDateIndo } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 
 
 export async function generateMetadata({

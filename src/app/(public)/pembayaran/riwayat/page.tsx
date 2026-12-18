@@ -5,30 +5,23 @@ import Link from "next/link";
 import {
   CreditCard,
   Search,
-  Filter,
   CheckCircle2,
   Clock,
   AlertCircle,
-  FileText,
   Printer,
   Receipt,
   ChevronRight,
   ArrowRight,
   Sparkles,
-  RefreshCw,
-  QrCode,
   Copy,
   Check,
   X,
-  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import type { PaymentTransaction, PaymentStatus, PaymentType } from "@/lib/services/payments";
+import type { PaymentTransaction } from "@/lib/services/payments";
 import { formatDateIndo, formatRupiah } from "@/lib/utils";
-import { SCHOOL_CONFIG } from "@/config/school";
 
 export default function RiwayatPembayaranPage() {
   const [payments, setPayments] = React.useState<PaymentTransaction[]>([]);
@@ -42,6 +35,7 @@ export default function RiwayatPembayaranPage() {
   const [isSimulating, setIsSimulating] = React.useState(false);
   const [copiedVA, setCopiedVA] = React.useState(false);
   const [simulationSuccess, setSimulationSuccess] = React.useState(false);
+  const [requiresSearch, setRequiresSearch] = React.useState(false);
 
   const fetchTransactions = React.useCallback(() => {
     setIsLoading(true);
@@ -55,6 +49,7 @@ export default function RiwayatPembayaranPage() {
       .then((json) => {
         if (json.success && Array.isArray(json.data)) {
           setPayments(json.data);
+          setRequiresSearch(Boolean(json.meta?.requiresSearch));
         }
       })
       .catch(() => {})
@@ -62,7 +57,10 @@ export default function RiwayatPembayaranPage() {
   }, [searchQuery, statusFilter, typeFilter]);
 
   React.useEffect(() => {
-    fetchTransactions();
+    const timer = setTimeout(() => {
+      fetchTransactions();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchTransactions]);
 
   const handleSimulatePay = async (invoiceNumber: string) => {
@@ -78,6 +76,11 @@ export default function RiwayatPembayaranPage() {
         if (activePayment) {
           setActivePayment(json.data);
         }
+      } else {
+        alert(
+          json.message ||
+            "Simulasi pembayaran hanya tersedia untuk administrator sekolah."
+        );
       }
     } catch {
       alert("Terjadi kesalahan jaringan saat simulasi pembayaran.");
@@ -181,9 +184,15 @@ export default function RiwayatPembayaranPage() {
             <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
               <CreditCard className="h-7 w-7" />
             </div>
-            <h3 className="font-extrabold text-slate-800 text-base">Belum Ada Transaksi Ditemukan</h3>
+            <h3 className="font-extrabold text-slate-800 text-base">
+              {requiresSearch
+                ? "Cari Tagihan / Kwitansi Siswa"
+                : "Belum Ada Transaksi Ditemukan"}
+            </h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Tidak ada data pembayaran yang cocok dengan kriteria pencarian atau belum ada tagihan yang dibuat.
+              {requiresSearch
+                ? "Demi privasi data siswa, silakan masukkan minimal 4 karakter Nomor Invoice, Nama Siswa, atau Nomor Registrasi di kolom pencarian di atas."
+                : "Tidak ada data pembayaran yang cocok dengan kriteria pencarian atau belum ada tagihan yang dibuat."}
             </p>
             <div className="pt-2">
               <Link

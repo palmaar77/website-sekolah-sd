@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations/auth";
-import { verifyPassword, hashPassword } from "@/lib/auth/password";
+import { verifyPassword } from "@/lib/auth/password";
 import { createSessionToken, AUTH_COOKIE_NAME } from "@/lib/auth/jwt";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { logActivity } from "@/lib/audit";
 import {
   apiBadRequest,
@@ -12,11 +12,18 @@ import {
   handleApiError,
 } from "@/lib/api-response";
 
+// Dummy bcrypt hash untuk menjaga waktu respon konstan saat email tidak ditemukan
+const DUMMY_PASSWORD_HASH =
+  "$2b$12$C6UzMDM.H6dfI/f/IKcEeO6qF7sD.F1b0k7c2p1P0bP2wC1eG1y1K";
+
 export async function POST(request: NextRequest) {
   try {
-    // 1. Dapatkan IP klien untuk rate limiting (Anti-Brute Force per IP)
-    const ip = request.headers.get("x-forwarded-for") || "local-ip";
-    const rateCheck = checkRateLimit(`login:${ip}`, { limit: 10, windowMs: 15 * 60 * 1000 });
+    // 1. Rate limiting per IP (Anti-Brute Force)
+    const ip = getClientIp(request);
+    const rateCheck = checkRateLimit(`login:${ip}`, {
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+    });
 
     if (!rateCheck.success) {
       return apiTooManyRequests(
@@ -34,7 +41,7 @@ export async function POST(request: NextRequest) {
     const { email, password } = parsed.data;
     const cleanEmail = email.toLowerCase().trim();
 
-    // 2b. Rate limiting berbasis akun email (Anti-Brute Force terdistribusi)
+    // 2b. Rate limiting berbasis akun email
     const emailRateCheck = checkRateLimit(`login-email:${cleanEmail}`, {
       limit: 5,
       windowMs: 15 * 60 * 1000,
@@ -45,75 +52,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const defaultEmail = (process.env.ADMIN_EMAIL || "admin@sdharapanbangsa.sch.id").toLowerCase().trim();
-    const defaultPassword = process.env.ADMIN_PASSWORD || "AdminSekolah2025!Secure";
+    // 3. Cari admin di database
+    const user = await prisma.adminUser.findUnique({
+      where: { email: cleanEmail },
+    });
 
-    let user: { id: string; name: string; email: string; role: string; passwordHash?: string; isActive?: boolean } | null = null;
-    let isDbConnected = false;
+    if (!user) {
+      // Tetap jalankan bcrypt compare untuk mencegah timing side-channel email enumeration
+      await verifyPassword(password, DUMMY_PASSWORD_HASH);
+      return apiUnauthorized(
+        "Email atau kata sandi tidak sesuai. Pastikan akun Admin, Guru, atau Staf Anda telah aktif dan terdaftar."
+      );
+    }
 
-    // 3. Coba cari admin di database
+    if (!user.isActive) {
+      return apiUnauthorized("Akun admin telah dinonaktifkan oleh sekolah.");
+    }
+
+    // 4. Verifikasi password ketat terhadap Bcrypt hash di database
+    const isPasswordValid = await verifyPassword(password, user.passwordHash);
+    if (!isPasswordValid) {
+      return apiUnauthorized(
+        "Email atau kata sandi tidak sesuai. Pastikan akun Admin, Guru, atau Staf Anda telah aktif dan terdaftar."
+      );
+    }
+
     try {
-      user = await prisma.adminUser.findUnique({
-        where: { email: cleanEmail },
+      await prisma.adminUser.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
       });
-      if (user) {
-        isDbConnected = true;
-      }
-    } catch {
-      // PostgreSQL offline / belum terkoneksi, gunakan fallback akun default
-      console.warn("Database offline during login, checking default credentials...");
-    }
-
-    // 4. Verifikasi kredensial
-    if (user && isDbConnected) {
-      if (!user.isActive) {
-        return apiUnauthorized("Akun admin telah dinonaktifkan oleh sekolah.");
-      }
-
-      let isPasswordValid = await verifyPassword(password, user.passwordHash || "");
-
-      // Auto-sinkronisasi jika kredensial yang dimasukkan cocok dengan kredensial resmi .env
-      if (!isPasswordValid && cleanEmail === defaultEmail && password === defaultPassword) {
-        isPasswordValid = true;
-        try {
-          const newHash = await hashPassword(defaultPassword);
-          await prisma.adminUser.update({
-            where: { id: user.id },
-            data: { passwordHash: newHash, lastLoginAt: new Date() },
-          });
-        } catch {}
-      }
-
-      if (!isPasswordValid) {
-        return apiUnauthorized(
-          "Email atau kata sandi tidak sesuai. Pastikan akun Admin, Guru, atau Staf Anda telah aktif dan terdaftar."
-        );
-      }
-
-      try {
-        await prisma.adminUser.update({
-          where: { id: user.id },
-          data: { lastLoginAt: new Date() },
-        });
-      } catch {}
-    } else {
-      // Fallback: Jika DB belum terkoneksi atau akun belum diseed
-      const isEmailMatch = cleanEmail === defaultEmail;
-      const isPasswordMatch = password === defaultPassword;
-
-      if (isEmailMatch && isPasswordMatch) {
-        user = {
-          id: "admin-default-id",
-          name: "Administrator Utama",
-          email: defaultEmail,
-          role: "SUPER_ADMIN",
-        };
-      } else {
-        return apiUnauthorized(
-          "Email atau kata sandi salah. Akses dibatasi hanya untuk Administrator, Guru, dan Staf sekolah yang berwenang."
-        );
-      }
-    }
+    } catch { }
 
     // 5. Buat JWT session token
     const token = await createSessionToken({
@@ -123,18 +92,18 @@ export async function POST(request: NextRequest) {
       role: user.role,
     });
 
-    // 6. Catat audit log bila DB aktif
+    // 6. Catat audit log
     try {
       await logActivity({
         adminId: user.id,
         adminName: user.name,
         action: "LOGIN",
-        details: isDbConnected ? "Admin berhasil masuk ke dashboard" : "Admin berhasil masuk (Mode Standalone Fallback)",
+        details: "Admin berhasil masuk ke dashboard",
         ipAddress: ip,
       });
-    } catch {}
+    } catch { }
 
-    // 7. Buat response dengan HttpOnly Secure Cookie (OWASP A07: Identification and Authentication Failures)
+    // 7. Buat response dengan HttpOnly Secure Cookie (OWASP A07)
     const response = NextResponse.json({
       success: true,
       message: "Login berhasil",

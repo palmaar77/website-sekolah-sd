@@ -41,7 +41,7 @@ export async function GET() {
  */
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     const body = await request.json();
     const sanitized = sanitizeObject(body);
 

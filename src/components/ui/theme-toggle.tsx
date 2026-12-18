@@ -8,18 +8,21 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   const [mounted, setMounted] = React.useState(false);
 
   React.useEffect(() => {
-    setMounted(true);
     const storedTheme = localStorage.getItem("theme");
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const shouldBeDark = storedTheme === "dark" || (!storedTheme && prefersDark);
 
     if (shouldBeDark) {
       document.documentElement.classList.add("dark");
-      setIsDark(true);
     } else {
       document.documentElement.classList.remove("dark");
-      setIsDark(false);
     }
+
+    const frame = requestAnimationFrame(() => {
+      setMounted(true);
+      setIsDark(shouldBeDark);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const toggleTheme = () => {

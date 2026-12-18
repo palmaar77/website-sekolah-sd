@@ -3,11 +3,12 @@ import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { facilitySchema } from "@/lib/validations/profile";
 import { logActivity } from "@/lib/audit";
-import { sanitizeInput } from "@/lib/security/sanitize";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
 import { apiCreated, apiSuccess, handleApiError } from "@/lib/api-response";
 
 export async function GET() {
   try {
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     const data = await prisma.facility.findMany({
       orderBy: { order: "asc" },
     });
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest) {
       ...parsed.data,
       name: sanitizeInput(parsed.data.name),
       description: sanitizeInput(parsed.data.description),
+      imageUrl: sanitizeSafeUrl(parsed.data.imageUrl),
     };
 
     const item = await prisma.facility.create({

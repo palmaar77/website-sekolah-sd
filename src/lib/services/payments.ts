@@ -5,6 +5,8 @@
 
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
+import { maskEmail, maskPhone } from "../security/sanitize.ts";
 
 const DEFAULT_ACADEMIC_YEAR = "2026/2027";
 
@@ -83,13 +85,21 @@ export interface SchoolQRISSetting {
   updatedAt: string;
 }
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const PAYMENTS_FILE = path.join(DATA_DIR, "payments.json");
-const QRIS_FILE = path.join(DATA_DIR, "qris-setting.json");
+function getDataDir(): string {
+  return process.env.SCHOOL_DATA_DIR || path.join(process.cwd(), "data");
+}
+function getPaymentsFile(): string {
+  return path.join(getDataDir(), "payments.json");
+}
+function getQrisFile(): string {
+  return path.join(getDataDir(), "qris-setting.json");
+}
 
-// In-memory cache
+// In-memory cache terikat pada direktori data
 let paymentsCache: PaymentTransaction[] | null = null;
+let paymentsCacheDir: string | null = null;
 let qrisCache: SchoolQRISSetting | null = null;
+let qrisCacheDir: string | null = null;
 
 function getInitialSeedPayments(): PaymentTransaction[] {
   const currentYear = new Date().getFullYear();
@@ -233,12 +243,15 @@ function getInitialSeedPayments(): PaymentTransaction[] {
 }
 
 function loadPayments(): PaymentTransaction[] {
-  if (paymentsCache) return paymentsCache;
+  const dataDir = getDataDir();
+  const paymentsFile = getPaymentsFile();
+  if (paymentsCache && paymentsCacheDir === dataDir) return paymentsCache;
 
   try {
-    if (fs.existsSync(PAYMENTS_FILE)) {
-      const content = fs.readFileSync(PAYMENTS_FILE, "utf-8");
+    if (fs.existsSync(paymentsFile)) {
+      const content = fs.readFileSync(paymentsFile, "utf-8");
       paymentsCache = JSON.parse(content) as PaymentTransaction[];
+      paymentsCacheDir = dataDir;
       return paymentsCache;
     }
   } catch (err) {
@@ -252,15 +265,35 @@ function loadPayments(): PaymentTransaction[] {
 }
 
 function savePayments(data: PaymentTransaction[]): void {
+  const dataDir = getDataDir();
+  const paymentsFile = getPaymentsFile();
   paymentsCache = data;
+  paymentsCacheDir = dataDir;
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
     }
-    fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(data, null, 2), "utf-8");
+    fs.writeFileSync(paymentsFile, JSON.stringify(data, null, 2), "utf-8");
   } catch (err) {
     console.error("Gagal menyimpan payments.json:", err);
   }
+}
+
+function getSecureRandomString(length: number): string {
+  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const bytes = crypto.randomBytes(length);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+/**
+ * Menyamarkan data sensitif transaksi pembayaran untuk respon endpoint publik (OWASP A01/A02)
+ */
+export function maskPublicPayment(tx: PaymentTransaction): PaymentTransaction {
+  return {
+    ...tx,
+    parentPhone: maskPhone(tx.parentPhone),
+    parentEmail: tx.parentEmail ? maskEmail(tx.parentEmail) : null,
+  };
 }
 
 /**
@@ -276,7 +309,7 @@ export function generateInvoiceNumber(type: PaymentType = "SPP"): string {
     KEGIATAN: "ACT",
   };
   const typeCode = prefixMap[type] || "PAY";
-  const randomChars = Math.random().toString(36).substring(2, 7).toUpperCase();
+  const randomChars = getSecureRandomString(5);
   return `INV-${currentYear}-${typeCode}-${randomChars}`;
 }
 
@@ -286,7 +319,7 @@ export function generateInvoiceNumber(type: PaymentType = "SPP"): string {
  */
 export function generateReceiptNumber(): string {
   const currentYear = new Date().getFullYear();
-  const randomDigits = Math.floor(10000 + Math.random() * 90000);
+  const randomDigits = crypto.randomInt(10000, 100000);
   return `KW-${currentYear}-${randomDigits}`;
 }
 
@@ -302,7 +335,7 @@ export function generateStrukNumber(invoiceNumber?: string, receiptNumber?: stri
     return invoiceNumber.replace(/^INV-/i, "STR-");
   }
   const currentYear = new Date().getFullYear();
-  const randomDigits = Math.floor(10000 + Math.random() * 90000);
+  const randomDigits = crypto.randomInt(10000, 100000);
   return `STR-${currentYear}-${randomDigits}`;
 }
 
@@ -373,7 +406,6 @@ export function getPaymentByInvoice(invoiceNumber: string): PaymentTransaction |
  */
 export function createPayment(input: CreatePaymentInput): PaymentTransaction {
   const list = loadPayments();
-  const currentYear = new Date().getFullYear();
   const now = new Date();
   const expiry = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 jam batas bayar
 
@@ -395,7 +427,7 @@ export function createPayment(input: CreatePaymentInput): PaymentTransaction {
     };
     const prefix = bankPrefixMap[input.paymentMethod] || "8888";
     const phoneDigits = input.parentPhone.replace(/\D/g, "").slice(-8);
-    vaNumber = `${prefix}${phoneDigits || Math.floor(10000000 + Math.random() * 90000000)}`;
+    vaNumber = `${prefix}${phoneDigits || crypto.randomInt(10000000, 100000000)}`;
   } else if (input.paymentMethod === "QRIS") {
     const qrisConfig = getSchoolQRISSetting();
     if (qrisConfig.customImageUrl) {
@@ -407,7 +439,7 @@ export function createPayment(input: CreatePaymentInput): PaymentTransaction {
   }
 
   const newPayment: PaymentTransaction = {
-    id: `pay-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    id: `pay-${crypto.randomUUID()}`,
     invoiceNumber,
     studentRegistrationNumber: input.studentRegistrationNumber.trim().toUpperCase(),
     studentName: input.studentName.trim(),
@@ -556,11 +588,13 @@ export function getPaymentStatistics() {
  * Mengambil konfigurasi QRIS Sekolah saat ini
  */
 export function getSchoolQRISSetting(): SchoolQRISSetting {
-  if (qrisCache) return qrisCache;
+  const dataDir = getDataDir();
+  const qrisFile = getQrisFile();
+  if (qrisCache && qrisCacheDir === dataDir) return qrisCache;
 
   try {
-    if (fs.existsSync(QRIS_FILE)) {
-      const content = fs.readFileSync(QRIS_FILE, "utf-8");
+    if (fs.existsSync(qrisFile)) {
+      const content = fs.readFileSync(qrisFile, "utf-8");
       const parsed = JSON.parse(content);
       if (parsed && typeof parsed === "object") {
         qrisCache = {
@@ -575,6 +609,7 @@ export function getSchoolQRISSetting(): SchoolQRISSetting {
             "Buka aplikasi mobile banking (BCA, Mandiri, BRI, BNI) atau e-wallet (GoPay, OVO, ShopeePay, DANA), lalu pindai kode QRIS di atas.",
           updatedAt: parsed.updatedAt || new Date().toISOString(),
         };
+        qrisCacheDir = dataDir;
         return qrisCache;
       }
     }
@@ -595,11 +630,12 @@ export function getSchoolQRISSetting(): SchoolQRISSetting {
   };
 
   qrisCache = defaultSetting;
+  qrisCacheDir = dataDir;
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
     }
-    fs.writeFileSync(QRIS_FILE, JSON.stringify(defaultSetting, null, 2), "utf-8");
+    fs.writeFileSync(qrisFile, JSON.stringify(defaultSetting, null, 2), "utf-8");
   } catch {}
 
   return defaultSetting;
@@ -611,6 +647,8 @@ export function getSchoolQRISSetting(): SchoolQRISSetting {
 export function updateSchoolQRISSetting(
   input: Partial<SchoolQRISSetting>
 ): SchoolQRISSetting {
+  const dataDir = getDataDir();
+  const qrisFile = getQrisFile();
   const current = getSchoolQRISSetting();
   const updated: SchoolQRISSetting = {
     ...current,
@@ -619,11 +657,12 @@ export function updateSchoolQRISSetting(
   };
 
   qrisCache = updated;
+  qrisCacheDir = dataDir;
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
     }
-    fs.writeFileSync(QRIS_FILE, JSON.stringify(updated, null, 2), "utf-8");
+    fs.writeFileSync(qrisFile, JSON.stringify(updated, null, 2), "utf-8");
   } catch (err) {
     console.error("Gagal menyimpan qris-setting.json:", err);
   }

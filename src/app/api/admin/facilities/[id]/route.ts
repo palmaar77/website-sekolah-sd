@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { facilitySchema } from "@/lib/validations/profile";
 import { logActivity } from "@/lib/audit";
-import { sanitizeInput } from "@/lib/security/sanitize";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
 import { apiNotFound, apiSuccess, handleApiError } from "@/lib/api-response";
 
 export async function PUT(
@@ -24,6 +24,7 @@ export async function PUT(
       ...parsed.data,
       name: sanitizeInput(parsed.data.name),
       description: sanitizeInput(parsed.data.description),
+      imageUrl: sanitizeSafeUrl(parsed.data.imageUrl),
     };
 
     const updated = await prisma.facility.update({

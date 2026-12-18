@@ -3,13 +3,16 @@ import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { getGalleryCategories, createGalleryCategory } from "@/lib/storage/db";
 import { galleryCategorySchema } from "@/lib/validations/gallery";
+import { sanitizeInput } from "@/lib/security/sanitize";
+import { handleApiError } from "@/lib/api-response";
 
 export async function GET() {
   try {
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     const categories = getGalleryCategories();
     return NextResponse.json({ success: true, data: categories });
-  } catch {
-    return NextResponse.json({ success: false, message: "Gagal mengambil kategori" }, { status: 500 });
+  } catch (error) {
+    return handleApiError(error, "Gagal mengambil kategori");
   }
 }
 
@@ -30,8 +33,8 @@ export async function POST(request: NextRequest) {
     }
 
     const created = createGalleryCategory({
-      name: parsed.data.name,
-      description: parsed.data.description,
+      name: sanitizeInput(parsed.data.name),
+      description: parsed.data.description ? sanitizeInput(parsed.data.description) : null,
       order: parsed.data.order,
     });
 

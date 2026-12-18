@@ -130,7 +130,10 @@ export default function AdminProfilePage() {
   };
 
   React.useEffect(() => {
-    fetchProfileAndFacilities();
+    const timer = setTimeout(() => {
+      void fetchProfileAndFacilities();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleSaveProfile = async (e: React.FormEvent) => {

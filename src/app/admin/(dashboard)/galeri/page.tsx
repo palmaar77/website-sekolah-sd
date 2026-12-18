@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
-  ExternalLink,
   Tag,
   Star,
   RefreshCw,
@@ -21,7 +20,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Select } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { formatDateIndo } from "@/lib/utils";
@@ -106,7 +104,7 @@ export default function AdminGalleryPage() {
   const [isSavingCat, setIsSavingCat] = React.useState(false);
   const [catFeedback, setCatFeedback] = React.useState<string | null>(null);
 
-  const fetchGallery = async () => {
+  const fetchGallery = React.useCallback(async () => {
     setIsLoading(true);
     try {
       const url = selectedCat
@@ -120,8 +118,8 @@ export default function AdminGalleryPage() {
         setCategories(cats);
 
         // Pastikan categoryId selalu terpilih
-        if (!categoryId && cats.length > 0) {
-          setCategoryId(cats[0].id);
+        if (cats.length > 0) {
+          setCategoryId((prev) => prev || cats[0].id);
         }
       }
     } catch (e) {
@@ -129,11 +127,14 @@ export default function AdminGalleryPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [selectedCat]);
 
   React.useEffect(() => {
-    fetchGallery();
-  }, [selectedCat]);
+    const timer = setTimeout(() => {
+      void fetchGallery();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchGallery]);
 
   const handleOpenCreate = () => {
     setEditingItem(null);

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { PlusCircle, Edit2, Trash2, Bell, AlertTriangle } from "lucide-react";
+import { PlusCircle, Edit2, Trash2, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,10 @@ export default function AdminAnnouncementsPage() {
   };
 
   React.useEffect(() => {
-    fetchAnnouncements();
+    const timer = setTimeout(() => {
+      void fetchAnnouncements();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleOpenCreate = () => {

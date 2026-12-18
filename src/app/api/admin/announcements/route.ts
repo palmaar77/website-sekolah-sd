@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { announcementSchema } from "@/lib/validations/news";
 import { logActivity } from "@/lib/audit";
 import { getAllAnnouncements, createAnnouncement } from "@/lib/storage/db";
-import { sanitizeInput } from "@/lib/security/sanitize";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
 import { apiCreated, apiSuccess, handleApiError } from "@/lib/api-response";
 import prisma from "@/lib/prisma";
 
@@ -31,6 +31,8 @@ export async function POST(request: NextRequest) {
     const cleanTitle = sanitizeInput(parsed.data.title);
     const cleanContent = sanitizeInput(parsed.data.content);
 
+    const safeAttachment = sanitizeSafeUrl(parsed.data.fileAttachment);
+
     // 1. Simpan ke sistem penyimpanan nyata
     const item = createAnnouncement({
       title: cleanTitle,
@@ -39,7 +41,7 @@ export async function POST(request: NextRequest) {
       isActive: parsed.data.isActive,
       startDate: parsed.data.startDate || new Date().toISOString(),
       endDate: parsed.data.endDate || null,
-      fileAttachment: parsed.data.fileAttachment || null,
+      fileAttachment: safeAttachment,
     });
 
     // 2. Coba simpan ke Prisma jika online
@@ -52,7 +54,7 @@ export async function POST(request: NextRequest) {
           isActive: parsed.data.isActive,
           startDate: parsed.data.startDate ? new Date(parsed.data.startDate) : new Date(),
           endDate: parsed.data.endDate ? new Date(parsed.data.endDate) : null,
-          fileAttachment: parsed.data.fileAttachment || null,
+          fileAttachment: safeAttachment,
         },
       });
     } catch {}

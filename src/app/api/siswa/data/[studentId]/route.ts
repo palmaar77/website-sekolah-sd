@@ -1,9 +1,15 @@
 import { NextRequest } from "next/server";
 import { getCurrentSession } from "@/lib/auth/session";
 import { assertStudentOwnership } from "@/lib/auth/rbac";
+import {
+  getPPDBRegistrationByNumber,
+  type PPDBRegistrationData,
+} from "@/lib/storage/db";
+import { maskNIK } from "@/lib/security/sanitize";
 import prisma from "@/lib/prisma";
 import {
   apiForbidden,
+  apiNotFound,
   apiSuccess,
   apiUnauthorized,
   handleApiError,
@@ -11,8 +17,7 @@ import {
 
 /**
  * GET /api/siswa/data/[studentId]
- * Mengambil profil data siswa berdasarkan nomor registrasi.
- * Mencegah siswa membaca data pribadi siswa lain hanya dengan mengganti ID pada URL (OWASP A01: IDOR).
+ * Mengambil profil data siswa berdasarkan nomor registrasi dengan proteksi IDOR (OWASP A01).
  */
 export async function GET(
   _request: NextRequest,
@@ -29,49 +34,45 @@ export async function GET(
     // Validasi kepemilikan di server (IDOR Check)
     try {
       const authResult = assertStudentOwnership(current.session, studentId);
+      const cleanId = studentId.trim().toUpperCase();
 
-      let studentData = null;
+      let studentData:
+        | Awaited<ReturnType<typeof prisma.pPDBRegistration.findUnique>>
+        | PPDBRegistrationData
+        | null = null;
       try {
         studentData = await prisma.pPDBRegistration.findUnique({
-          where: { registrationNumber: studentId.trim().toUpperCase() },
+          where: { registrationNumber: cleanId },
           include: { documents: true },
         });
       } catch {
-        // Fallback demo data jika DB belum terkoneksi
+        // Fallback ke file storage
       }
 
       if (!studentData) {
-        studentData = {
-          id: `demo-${studentId}`,
-          registrationNumber: studentId.toUpperCase(),
-          fullName:
-            current.session.role === "STUDENT"
-              ? (current.session as any).fullName
-              : "Ahmad Rayhan Pratama",
-          nik: "3201234567890001",
-          birthPlace: "Jakarta",
-          birthDate: new Date("2018-05-12"),
-          gender: "LAKI_LAKI",
-          religion: "Islam",
-          address: "Jl. Melati No. 15, RT 02 / RW 04, Kelurahan Harapan",
-          parentName: "Budi Santoso",
-          parentPhone: "081234567890",
-          path: "ZONASI",
-          status: "ACCEPTED",
-          verificationNotes: "Dokumen pendaftaran telah lengkap dan terverifikasi.",
-          createdAt: new Date(),
-          documents: [],
-        } as any;
+        studentData = getPPDBRegistrationByNumber(cleanId);
       }
 
-      return apiSuccess(studentData, {
+      if (!studentData) {
+        return apiNotFound("Data siswa tidak ditemukan.");
+      }
+
+      const responseData = authResult.isAdmin
+        ? studentData
+        : {
+          ...studentData,
+          nik: maskNIK(typeof studentData.nik === "string" ? studentData.nik : ""),
+        };
+
+      return apiSuccess(responseData, {
         viewerRole: current.session.role,
         isOwner: authResult.isOwner,
         isAdmin: authResult.isAdmin,
       });
-    } catch (authError: any) {
-      if (authError.name === "AuthorizationError") {
-        return apiForbidden(authError.message, authError.code);
+    } catch (authError: unknown) {
+      const err = authError as Error & { code?: string };
+      if (err.name === "AuthorizationError") {
+        return apiForbidden(err.message, err.code);
       }
       throw authError;
     }

@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 /**
  * Layanan Data Nilai & Rapor Akademik Siswa (Kurikulum Merdeka)
  * Terintegrasi dengan database dan sistem fallback mandiri
@@ -346,7 +348,7 @@ export async function createStudentReport(
   const newReport: StudentReport = {
     registrationNumber: cleanReg,
     fullName: reportData.fullName.trim(),
-    nisn: reportData.nisn ? reportData.nisn.trim() : `012${Math.floor(1000000 + Math.random() * 9000000)}`,
+    nisn: reportData.nisn ? reportData.nisn.trim() : `012${crypto.randomInt(1000000, 10000000)}`,
     className: reportData.className?.trim() || "Kelas 1 (Fase A) - Merdeka",
     semester: reportData.semester || "Semester Ganjil",
     academicYear: reportData.academicYear || "2024/2025",

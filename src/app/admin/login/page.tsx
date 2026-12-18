@@ -6,10 +6,18 @@ import Link from "next/link";
 import { GraduationCap, Lock, Mail, Eye, EyeOff, ArrowLeft, ShieldCheck, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+function getSafeRedirectPath(rawFrom: string | null): string {
+  if (!rawFrom) return "/admin";
+  if (rawFrom.startsWith("/") && !rawFrom.startsWith("//") && !rawFrom.startsWith("/\\")) {
+    return rawFrom;
+  }
+  return "/admin";
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const from = searchParams.get("from") || "/admin";
+  const from = getSafeRedirectPath(searchParams.get("from"));
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");

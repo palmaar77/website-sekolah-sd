@@ -1,5 +1,12 @@
-import { describe, it } from "node:test";
+import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
+import fs from "fs";
+import os from "os";
+import path from "path";
+
+const tempPayDir = fs.mkdtempSync(path.join(os.tmpdir(), "sekolah-pay-test-"));
+process.env.SCHOOL_DATA_DIR = tempPayDir;
+
 import { formatRupiah, terbilang } from "../src/lib/utils.ts";
 import { createPaymentSchema } from "../src/lib/validations/payment.ts";
 import {
@@ -302,6 +309,12 @@ describe("Fitur Struk Pembayaran & Generator Nomor Struk", () => {
       assert.ok(tx.paymentMethod);
       assert.equal(tx.status, "SUCCESS");
     }
+  });
+
+  after(() => {
+    try {
+      fs.rmSync(tempPayDir, { recursive: true, force: true });
+    } catch {}
   });
 });
 

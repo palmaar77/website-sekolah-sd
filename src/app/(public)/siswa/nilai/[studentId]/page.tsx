@@ -6,12 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
   ShieldAlert,
   ArrowLeft,
-  GraduationCap,
-  BookOpen,
-  Award,
   Printer,
-  ShieldCheck,
-  Calendar,
   Lock,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";

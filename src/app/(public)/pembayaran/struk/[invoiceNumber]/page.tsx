@@ -2,17 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
-  Printer,
   ArrowLeft,
   AlertCircle,
   FileText,
-  CreditCard,
   History,
-  Receipt,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { PaymentTransaction } from "@/lib/services/payments";
 import { StrukPembayaran } from "@/components/payment/StrukPembayaran";
 

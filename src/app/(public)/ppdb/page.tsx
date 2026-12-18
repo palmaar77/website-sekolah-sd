@@ -2,8 +2,6 @@ import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { getPPDBSetting } from "@/lib/storage/db";
 import {
-  FileText,
-  Calendar,
   CheckCircle2,
   ArrowRight,
   HelpCircle,
@@ -12,12 +10,9 @@ import {
   ShieldCheck,
   MapPin,
   Award,
-  BookOpen,
-  AlertCircle,
   Lock,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { formatDateIndo } from "@/lib/utils";
 import { SCHOOL_CONFIG } from "@/config/school";
 
 export const metadata = {
@@ -48,11 +43,6 @@ export default async function PPDBInfoPage() {
   const requirementsList: string[] = (setting?.requirements || "")
     .split("\n")
     .map((r: string) => r.trim())
-    .filter(Boolean);
-
-  const flowList: string[] = (setting?.flowDescription || "")
-    .split("\n")
-    .map((f: string) => f.trim())
     .filter(Boolean);
 
   const faqs = [

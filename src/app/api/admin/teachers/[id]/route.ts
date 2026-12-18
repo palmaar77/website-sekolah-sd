@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { teacherSchema } from "@/lib/validations/teacher";
 import { logActivity } from "@/lib/audit";
-import { sanitizeInput } from "@/lib/security/sanitize";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
 import { apiNotFound, apiSuccess, handleApiError } from "@/lib/api-response";
 
 export async function PUT(
@@ -27,6 +27,7 @@ export async function PUT(
       role: sanitizeInput(parsed.data.role),
       subject: parsed.data.subject ? sanitizeInput(parsed.data.subject) : null,
       education: parsed.data.education ? sanitizeInput(parsed.data.education) : null,
+      photo: sanitizeSafeUrl(parsed.data.photo),
     };
 
     const updated = await prisma.teacher.update({

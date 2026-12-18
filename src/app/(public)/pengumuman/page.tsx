@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getActiveAnnouncements } from "@/lib/storage/db";
-import { Bell, AlertTriangle, Calendar, CheckCircle2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDateIndo } from "@/lib/utils";

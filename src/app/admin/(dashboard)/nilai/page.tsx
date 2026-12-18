@@ -24,7 +24,6 @@ import {
   Plus,
   Trash2,
   UserPlus,
-  Sparkle,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -185,12 +184,26 @@ const DEFAULT_NEW_SUBJECTS: SubjectGrade[] = [
   },
 ];
 
+function generateSecureToken(length: number): string {
+  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+
+function generateRandomNisn(): string {
+  const buf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buf);
+  const sevenDigits = 1000000 + (buf[0] % 9000000);
+  return `012${sevenDigits}`;
+}
+
 function getInitialCreateForm(): CreateReportForm {
-  const randomChars = Math.random().toString(36).substring(2, 7).toUpperCase();
+  const randomChars = generateSecureToken(5);
   return {
     registrationNumber: `PPDB-2025-${randomChars}`,
     fullName: "",
-    nisn: `012${Math.floor(1000000 + Math.random() * 9000000)}`,
+    nisn: generateRandomNisn(),
     className: "Kelas 1 (Fase A) - Merdeka",
     semester: "Semester Ganjil",
     academicYear: "2024/2025",
@@ -273,7 +286,10 @@ export default function AdminNilaiPage() {
   }, []);
 
   React.useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const handleOpenCreateModal = () => {
@@ -297,7 +313,7 @@ export default function AdminNilaiPage() {
   };
 
   const handleGenerateRegNumber = () => {
-    const randomChars = Math.random().toString(36).substring(2, 7).toUpperCase();
+    const randomChars = generateSecureToken(5);
     setCreateForm((prev) => ({
       ...prev,
       registrationNumber: `PPDB-2025-${randomChars}`,

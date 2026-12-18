@@ -8,14 +8,15 @@ import {
   deleteGallery,
 } from "@/lib/storage/db";
 import { galleryItemSchema } from "@/lib/validations/gallery";
-import { sanitizeInput } from "@/lib/security/sanitize";
-import { apiNotFound, apiSuccess, handleApiError } from "@/lib/api-response";
+import { sanitizeInput, sanitizeSafeUrl } from "@/lib/security/sanitize";
+import { apiBadRequest, apiNotFound, apiSuccess, handleApiError } from "@/lib/api-response";
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
     const { id } = await params;
     let item = getGalleryById(id);
     if (!item) {
@@ -51,6 +52,11 @@ export async function PATCH(
       return handleApiError(parsed.error);
     }
 
+    const safeImageUrl = sanitizeSafeUrl(parsed.data.imageUrl);
+    if (!safeImageUrl) {
+      return apiBadRequest("URL foto galeri tidak valid.");
+    }
+
     const cleanTitle = sanitizeInput(parsed.data.title);
     const cleanDescription = parsed.data.description ? sanitizeInput(parsed.data.description) : null;
 
@@ -58,7 +64,7 @@ export async function PATCH(
     try {
       updated = updateGallery(id, {
         title: cleanTitle,
-        imageUrl: parsed.data.imageUrl.trim(),
+        imageUrl: safeImageUrl,
         description: cleanDescription,
         categoryId: parsed.data.categoryId,
         isFeatured: parsed.data.isFeatured,
@@ -70,7 +76,7 @@ export async function PATCH(
         where: { id },
         data: {
           title: cleanTitle,
-          imageUrl: parsed.data.imageUrl.trim(),
+          imageUrl: safeImageUrl,
           description: cleanDescription,
           categoryId: parsed.data.categoryId,
           isFeatured: parsed.data.isFeatured,

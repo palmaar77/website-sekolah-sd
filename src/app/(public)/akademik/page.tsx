@@ -1,14 +1,8 @@
 import prisma from "@/lib/prisma";
 import {
-  BookOpen,
   CalendarDays,
-  Sparkles,
   Trophy,
-  Activity,
   CheckCircle2,
-  Award,
-  Clock,
-  Download,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +36,7 @@ export default async function AkademikPage() {
         orderBy: { year: "desc" },
       }),
     ]);
-  } catch (err) {
+  } catch {
     // Graceful fallback
   }
 

@@ -6,14 +6,9 @@ import {
   Search,
   Edit2,
   Trash2,
-  ExternalLink,
-  Eye,
-  CheckCircle,
-  AlertCircle,
-  FileText,
   Upload,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,7 +55,7 @@ export default function AdminNewsPage() {
   const [status, setStatus] = React.useState<"DRAFT" | "PUBLISHED">("PUBLISHED");
   const [isFeatured, setIsFeatured] = React.useState(false);
 
-  const fetchNews = async () => {
+  const fetchNews = React.useCallback(async () => {
     setIsLoading(true);
     try {
       const params = new URLSearchParams();
@@ -76,11 +71,14 @@ export default function AdminNewsPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [search, statusFilter]);
 
   React.useEffect(() => {
-    fetchNews();
-  }, [search, statusFilter]);
+    const timer = setTimeout(() => {
+      void fetchNews();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchNews]);
 
   const handleOpenCreate = () => {
     setIsEditing(false);
