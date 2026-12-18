@@ -33,6 +33,19 @@ export default async function GaleriPage() {
     categories = getGalleryCategories();
   }
 
+  // Pastikan setiap item selalu memiliki objek category yang valid saat mode fallback offline
+  const normalizedItems = items.map((item) => {
+    const fallbackCat = categories.find((c) => c.id === item.categoryId) || {
+      id: item.categoryId || "umum",
+      name: item.categoryName || "Kegiatan",
+      slug: "kegiatan",
+    };
+    return {
+      ...item,
+      category: item.category || fallbackCat,
+    };
+  });
+
   return (
     <div className="space-y-12 pb-24">
       <section className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white py-16 px-4 sm:px-6 lg:px-8">
@@ -50,7 +63,7 @@ export default async function GaleriPage() {
       </section>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <GalleryClient items={items} categories={categories} />
+        <GalleryClient items={normalizedItems} categories={categories} />
       </div>
     </div>
   );

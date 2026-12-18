@@ -48,6 +48,40 @@ export function getJwtSecretKey(): Uint8Array {
 }
 
 /**
+ * Menentukan flag cookie `secure` secara aman:
+ * - Selalu `true` di production domain HTTPS.
+ * - Mengizinkan `false` hanya saat diakses melalui loopback HTTP lokal (`localhost` / `127.0.0.1`) agar `npm start` lokal tidak gagal menyimpan sesi.
+ */
+export function shouldUseSecureCookie(request: {
+  headers: Headers;
+  nextUrl?: { protocol?: string; hostname?: string };
+}): boolean {
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim().toLowerCase();
+  if (forwardedProto === "https" || request.nextUrl?.protocol === "https:") {
+    return true;
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    return false;
+  }
+
+  const rawHost = (
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    request.nextUrl?.hostname ||
+    ""
+  )
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const hostname = rawHost.replace(/:\d+$/, "");
+  const isLoopback =
+    hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+
+  return !isLoopback;
+}
+
+/**
  * Buat JWT session token dengan masa berlaku 24 jam untuk admin
  */
 export async function createSessionToken(payload: SessionPayload): Promise<string> {

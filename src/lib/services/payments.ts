@@ -453,8 +453,8 @@ export function createPayment(input: CreatePaymentInput): PaymentTransaction {
       (input.paymentType === "SPP"
         ? `SPP Bulan ${input.period}`
         : input.paymentType === "UANG_GEDUNG"
-        ? `Uang Gedung & Pengembangan (${input.period})`
-        : `Pembayaran ${input.paymentType}`),
+          ? `Uang Gedung & Pengembangan (${input.period})`
+          : `Pembayaran ${input.paymentType}`),
     period: input.period,
     academicYear: input.academicYear || DEFAULT_ACADEMIC_YEAR,
     amount: input.amount,
@@ -636,7 +636,7 @@ export function getSchoolQRISSetting(): SchoolQRISSetting {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     fs.writeFileSync(qrisFile, JSON.stringify(defaultSetting, null, 2), "utf-8");
-  } catch {}
+  } catch { }
 
   return defaultSetting;
 }

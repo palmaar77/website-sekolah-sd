@@ -10,7 +10,7 @@ interface GalleryItem {
   imageUrl: string;
   description: string | null;
   categoryId: string;
-  category: { id: string; name: string; slug: string };
+  category?: { id: string; name: string; slug: string } | null;
   createdAt: Date | string;
 }
 
@@ -32,7 +32,7 @@ export function GalleryClient({
 
   const filteredItems = React.useMemo(() => {
     if (selectedCat === "all") return items;
-    return items.filter((item) => item.category.slug === selectedCat);
+    return items.filter((item) => item.category?.slug === selectedCat);
   }, [items, selectedCat]);
 
   return (
@@ -50,7 +50,7 @@ export function GalleryClient({
           Semua Dokumentasi ({items.length})
         </button>
         {categories.map((c) => {
-          const count = items.filter((i) => i.category.slug === c.slug).length;
+          const count = items.filter((i) => i.category?.slug === c.slug).length;
           return (
             <button
               key={c.id}
@@ -87,7 +87,7 @@ export function GalleryClient({
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-900/80 backdrop-blur-xs text-[10px] font-bold text-white">
-                  {photo.category.name}
+                  {photo.category?.name || "Dokumentasi"}
                 </span>
               </div>
               <div className="p-4">
@@ -130,7 +130,7 @@ export function GalleryClient({
               </p>
             )}
             <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-100">
-              <span>Kategori: <strong>{activePhoto.category.name}</strong></span>
+              <span>Kategori: <strong>{activePhoto.category?.name || "Dokumentasi"}</strong></span>
               <span>{formatDateIndo(activePhoto.createdAt)}</span>
             </div>
           </div>

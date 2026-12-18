@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations/auth";
 import { verifyPassword } from "@/lib/auth/password";
-import { createSessionToken, AUTH_COOKIE_NAME } from "@/lib/auth/jwt";
+import {
+  createSessionToken,
+  AUTH_COOKIE_NAME,
+  shouldUseSecureCookie,
+} from "@/lib/auth/jwt";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { logActivity } from "@/lib/audit";
 import {
@@ -52,10 +56,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Cari admin di database
-    const user = await prisma.adminUser.findUnique({
-      where: { email: cleanEmail },
-    });
+    // 3. Cari admin di database (fail-closed dengan HTTP 503 bila DB tidak siap/terjangkau)
+    let user;
+    try {
+      user = await prisma.adminUser.findUnique({
+        where: { email: cleanEmail },
+      });
+    } catch (dbError) {
+      console.error("Login database query failed:", dbError);
+      return NextResponse.json(
+        {
+          success: false,
+          code: "DATABASE_UNAVAILABLE",
+          message:
+            "Layanan database sedang bermasalah atau tidak terjangkau. Hubungi administrator server.",
+        },
+        { status: 503 }
+      );
+    }
 
     if (!user) {
       // Tetap jalankan bcrypt compare untuk mencegah timing side-channel email enumeration
@@ -119,7 +137,7 @@ export async function POST(request: NextRequest) {
       name: AUTH_COOKIE_NAME,
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookie(request),
       sameSite: "lax",
       path: "/",
       maxAge: 24 * 60 * 60, // 1 hari

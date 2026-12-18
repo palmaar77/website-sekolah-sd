@@ -25,8 +25,13 @@ Get-ChildItem .next -File | Copy-Item -Destination "$staging\.next"
 Write-Host "Copying pre-bundled node_modules..."
 Copy-Item -Recurse .next\standalone\node_modules "$staging\node_modules"
 
-Write-Host "Copying Linux Prisma query engines..."
+Write-Host "Copying Linux Prisma query engines and generated client..."
+New-Item -ItemType Directory -Force -Path "$staging\node_modules\.prisma\client" | Out-Null
 Copy-Item -Force "node_modules\.prisma\client\libquery_engine-*.so.node" "$staging\node_modules\.prisma\client\"
+Copy-Item -Force "node_modules\.prisma\client\index.js" "$staging\node_modules\.prisma\client\"
+Copy-Item -Force "node_modules\.prisma\client\default.js" "$staging\node_modules\.prisma\client\"
+Copy-Item -Force "node_modules\.prisma\client\schema.prisma" "$staging\node_modules\.prisma\client\"
+Copy-Item -Force "node_modules\.prisma\client\package.json" "$staging\node_modules\.prisma\client\"
 
 Write-Host "Removing any existing zip..."
 if (Test-Path zenhosta-deploy.zip) { Remove-Item -Force zenhosta-deploy.zip }

@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { checkPPDBStatusSchema } from "@/lib/validations/ppdb";
-import { createStudentSessionToken, STUDENT_COOKIE_NAME } from "@/lib/auth/jwt";
+import {
+  createStudentSessionToken,
+  STUDENT_COOKIE_NAME,
+  shouldUseSecureCookie,
+} from "@/lib/auth/jwt";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getPPDBRegistrationByNumber } from "@/lib/storage/db";
 import {
@@ -123,7 +127,7 @@ export async function POST(request: NextRequest) {
       name: STUDENT_COOKIE_NAME,
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookie(request),
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60, // 7 hari
       path: "/",

@@ -318,26 +318,26 @@ export async function createStudentReport(
   const subjects: SubjectGrade[] =
     reportData.subjects && reportData.subjects.length > 0
       ? reportData.subjects.map((s) => {
-          const score = Math.max(0, Math.min(100, Number(s.score) || 0));
-          return {
-            code: s.code || "MAPEL",
-            name: s.name,
-            kkm: Number(s.kkm) || 75,
-            score,
-            predicate: s.predicate || getPredicate(score),
-            competencyDesc:
-              s.competencyDesc ||
-              `Menunjukkan capaian pemahaman yang baik dalam pembelajaran muatan ${s.name}.`,
-          };
-        })
+        const score = Math.max(0, Math.min(100, Number(s.score) || 0));
+        return {
+          code: s.code || "MAPEL",
+          name: s.name,
+          kkm: Number(s.kkm) || 75,
+          score,
+          predicate: s.predicate || getPredicate(score),
+          competencyDesc:
+            s.competencyDesc ||
+            `Menunjukkan capaian pemahaman yang baik dalam pembelajaran muatan ${s.name}.`,
+        };
+      })
       : DEFAULT_CURRICULUM_SUBJECTS.map((sub) => ({
-          code: sub.code,
-          name: sub.name,
-          kkm: sub.kkm,
-          score: sub.baseScore,
-          predicate: getPredicate(sub.baseScore),
-          competencyDesc: sub.competencyDesc,
-        }));
+        code: sub.code,
+        name: sub.name,
+        kkm: sub.kkm,
+        score: sub.baseScore,
+        predicate: getPredicate(sub.baseScore),
+        competencyDesc: sub.competencyDesc,
+      }));
 
   const totalScore = subjects.reduce((acc, curr) => acc + curr.score, 0);
   const gpa = subjects.length > 0 ? Math.round((totalScore / subjects.length) * 10) / 10 : 85;
@@ -368,17 +368,17 @@ export async function createStudentReport(
       reportData.extracurriculars && reportData.extracurriculars.length > 0
         ? reportData.extracurriculars
         : [
-            {
-              name: "Pramuka Siaga",
-              predicate: "Sangat Baik",
-              notes: "Disiplin, rajin mengikuti latihan mingguan, dan mandiri.",
-            },
-            {
-              name: "Seni Musik & Tari Tradisional",
-              predicate: "Baik",
-              notes: "Mampu mengikuti ritme irama musik dengan harmonis.",
-            },
-          ],
+          {
+            name: "Pramuka Siaga",
+            predicate: "Sangat Baik",
+            notes: "Disiplin, rajin mengikuti latihan mingguan, dan mandiri.",
+          },
+          {
+            name: "Seni Musik & Tari Tradisional",
+            predicate: "Baik",
+            notes: "Mampu mengikuti ritme irama musik dengan harmonis.",
+          },
+        ],
     teacherNotes:
       reportData.teacherNotes?.trim() ||
       "Ananda memiliki motivasi belajar yang tinggi, berakhlak mulia, dan aktif saat pembelajaran di kelas. Pertahankan semangat belajarmu!",

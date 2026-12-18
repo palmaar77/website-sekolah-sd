@@ -33,8 +33,8 @@ export function getGatewayConfig(): GatewayConfig {
     configuredProvider === "XENDIT"
       ? "XENDIT"
       : configuredProvider === "SIMULATION"
-      ? "SIMULATION"
-      : "MIDTRANS"
+        ? "SIMULATION"
+        : "MIDTRANS"
   ) as "MIDTRANS" | "XENDIT" | "SIMULATION";
 
   return {

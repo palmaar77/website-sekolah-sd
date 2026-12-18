@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
-import { AUTH_COOKIE_NAME } from "@/lib/auth/jwt";
+import { NextRequest, NextResponse } from "next/server";
+import { AUTH_COOKIE_NAME, shouldUseSecureCookie } from "@/lib/auth/jwt";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   const response = NextResponse.json({
     success: true,
     message: "Logout berhasil",
@@ -12,7 +12,7 @@ export async function POST() {
     name: AUTH_COOKIE_NAME,
     value: "",
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookie(request),
     sameSite: "lax",
     path: "/",
     maxAge: 0,
