@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import {
   Save,
   PlusCircle,
@@ -81,10 +82,18 @@ export default function AdminProfilePage() {
         fetch("/api/admin/facilities"),
       ]);
 
-      const pData = await pRes.json();
-      const fData = await fRes.json();
+      const pData = pRes.headers.get("content-type")?.includes("application/json")
+        ? await pRes.json()
+        : null;
+      const fData = fRes.headers.get("content-type")?.includes("application/json")
+        ? await fRes.json()
+        : null;
 
-      if (pData.success && pData.data) {
+      if (!pRes.ok || !pData?.success) {
+        setErrorBanner(
+          pData?.message || "Gagal memuat data profil sekolah. Pastikan sesi admin Anda masih aktif."
+        );
+      } else if (pData.data) {
         const p = pData.data;
         setSchoolName(p.schoolName || "");
         setNpsn(p.npsn || "");
@@ -107,7 +116,7 @@ export default function AdminProfilePage() {
         setHeroHeadline(p.heroHeadline || "Membentuk Generasi Cerdas, Berakhlak Mulia & Ceria");
         setHeroSubheadline(
           p.heroSubheadline ||
-            "Sekolah Dasar berprestasi dengan fasilitas pembelajaran ramah anak, guru berpengalaman, dan lingkungan kondusif untuk menumbuhkan karakter profil Pelajar Pancasila."
+          "Sekolah Dasar berprestasi dengan fasilitas pembelajaran ramah anak, guru berpengalaman, dan lingkungan kondusif untuk menumbuhkan karakter profil Pelajar Pancasila."
         );
         setStudentCount(p.studentCount || 480);
         setTeacherCount(p.teacherCount || 28);
@@ -119,11 +128,12 @@ export default function AdminProfilePage() {
         setYoutubeUrl(p.youtubeUrl || "");
       }
 
-      if (fData.success) {
+      if (fRes.ok && fData?.success) {
         setFacilities(fData.data || []);
       }
     } catch (e) {
       console.error("Gagal memuat profil/fasilitas:", e);
+      setErrorBanner("Terjadi kesalahan jaringan saat memuat data profil sekolah.");
     } finally {
       setIsLoading(false);
     }
@@ -265,22 +275,20 @@ export default function AdminProfilePage() {
         <button
           type="button"
           onClick={() => setActiveTab("profile")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "profile"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
-          }`}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "profile"
+            ? "bg-blue-600 text-white shadow-sm"
+            : "text-slate-600 hover:bg-slate-100"
+            }`}
         >
           Informasi Utama & Visi Misi
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("facilities")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "facilities"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
-          }`}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "facilities"
+            ? "bg-blue-600 text-white shadow-sm"
+            : "text-slate-600 hover:bg-slate-100"
+            }`}
         >
           Sarana & Fasilitas Sekolah ({facilities.length})
         </button>
@@ -680,12 +688,15 @@ export default function AdminProfilePage() {
             {facilities.map((fac) => (
               <Card key={fac.id} className="p-4 flex flex-col justify-between">
                 <div>
-                  <img
+                  <Image
                     src={
                       fac.imageUrl ||
                       "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=400&q=80"
                     }
                     alt={fac.name}
+                    width={400}
+                    height={144}
+                    unoptimized
                     className="w-full h-36 object-cover rounded-xl bg-slate-100 mb-3"
                   />
                   <h4 className="font-bold text-slate-900 text-sm">{fac.name}</h4>
