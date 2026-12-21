@@ -50,20 +50,30 @@ export async function neonHttpQuery<T = Record<string, unknown>>(
   params: unknown[] = []
 ): Promise<T[]> {
   const connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    throw new Error("MISSING_DATABASE_URL");
+  }
   const endpoint = buildNeonHttpEndpoint(connectionString);
-  if (!endpoint || !connectionString) {
-    throw new Error("NEON_HTTP_UNAVAILABLE");
+  if (!endpoint) {
+    throw new Error("NON_NEON_DATABASE_URL");
   }
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Neon-Connection-String": connectionString,
-    },
-    body: JSON.stringify({ query, params }),
-    signal: AbortSignal.timeout(8000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Neon-Connection-String": connectionString,
+      },
+      body: JSON.stringify({ query, params }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (err: unknown) {
+    const e = err as { name?: string; cause?: { code?: string }; code?: string };
+    const code = e?.cause?.code || e?.code || e?.name || "FETCH_FAILED";
+    throw new Error(`NEON_FETCH_${code}`);
+  }
 
   if (!response.ok) {
     throw new Error(`NEON_HTTP_ERROR_${response.status}`);

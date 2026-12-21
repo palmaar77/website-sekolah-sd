@@ -72,7 +72,7 @@ function LoginForm() {
         {/* Card Box */}
         <div className="bg-slate-800/90 backdrop-blur-md border border-slate-700/80 rounded-3xl p-8 sm:p-10 shadow-2xl shadow-black/40">
           {/* Logo & Header */}
-          <div className="text-center mb-8">
+          <div className="flex flex-col items-center text-center mb-8">
             <div className="inline-flex w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 items-center justify-center text-white shadow-lg shadow-blue-500/30 mb-4 ring-4 ring-blue-500/20">
               <GraduationCap className="h-9 w-9 text-amber-300" />
             </div>

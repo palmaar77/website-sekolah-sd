@@ -63,14 +63,39 @@ export async function POST(request: NextRequest) {
     let user;
     try {
       user = await getAdminUserByEmail(cleanEmail);
-    } catch (dbError) {
+    } catch (dbError: unknown) {
       console.error("Login database query failed:", dbError);
+      const errObj = dbError as { name?: string; code?: string; message?: string; cause?: { code?: string } };
+      const rawMsg = typeof errObj?.message === "string" ? errObj.message : "";
+      const hasDbUrl = Boolean(process.env.DATABASE_URL?.trim());
+      const isNeonHost = Boolean(
+        process.env.DATABASE_URL && /\.neon\.tech/i.test(process.env.DATABASE_URL)
+      );
+
+      let reason = "DB_UNKNOWN_ERROR";
+      if (!hasDbUrl) {
+        reason = "MISSING_DATABASE_URL";
+      } else if (/^NEON_(FETCH|HTTP_ERROR)_/.test(rawMsg)) {
+        reason = rawMsg.slice(0, 48);
+      } else if (rawMsg === "NON_NEON_DATABASE_URL") {
+        reason = "NON_NEON_DATABASE_URL";
+      } else if (errObj?.cause?.code || errObj?.code) {
+        reason = String(errObj.cause?.code || errObj.code).slice(0, 32);
+      } else if (errObj?.name) {
+        reason = String(errObj.name).slice(0, 32);
+      }
+
       return NextResponse.json(
         {
           success: false,
           code: "DATABASE_UNAVAILABLE",
-          message:
-            "Layanan database sedang bermasalah atau tidak terjangkau. Hubungi administrator server.",
+          reason,
+          diag: {
+            hasDbUrl,
+            isNeonHost,
+            node: process.versions.node,
+          },
+          message: `Layanan database sedang bermasalah atau tidak terjangkau (${reason}). Hubungi administrator server.`,
         },
         { status: 503 }
       );
