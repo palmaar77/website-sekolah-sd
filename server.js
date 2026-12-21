@@ -1,9 +1,19 @@
 // server.js - Startup script untuk cPanel Phusion Passenger (Zenhosta)
+const dns = require("dns");
+const net = require("net");
 const fs = require("fs");
 const path = require("path");
 const { createServer } = require("http");
 const { parse } = require("url");
 const next = require("next");
+
+// Paksa prioritas IPv4 agar Node.js 20 di shared hosting tidak terkena ETIMEDOUT pada IPv6
+if (typeof dns.setDefaultResultOrder === "function") {
+  dns.setDefaultResultOrder("ipv4first");
+}
+if (typeof net.setDefaultAutoSelectFamily === "function") {
+  net.setDefaultAutoSelectFamily(false);
+}
 
 // Paksa direktori kerja selalu di folder aplikasi ini
 process.chdir(__dirname);

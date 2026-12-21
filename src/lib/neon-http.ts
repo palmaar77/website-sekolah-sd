@@ -1,8 +1,10 @@
 /**
- * Klien SQL over HTTPS (Port 443) untuk Neon PostgreSQL.
- * Digunakan sebagai jalur cadangan bila koneksi TCP port 5432 diblokir firewall hosting
- * atau query engine native Prisma gagal dimuat di lingkungan shared hosting.
+ * Klien SQL over HTTPS (Port 443, dipaksa IPv4) untuk Neon PostgreSQL.
+ * Digunakan sebagai jalur cadangan bila koneksi TCP port 5432 diblokir firewall hosting,
+ * query engine native Prisma gagal dimuat, atau IPv6 server hosting timeout di Node.js 20.
  */
+
+import https from "https";
 
 export interface NeonAdminUserRow {
   id: string;
@@ -43,7 +45,52 @@ export function buildNeonHttpEndpoint(rawConnectionString?: string): string | nu
 }
 
 /**
- * Mengeksekusi query SQL berparameter ($1, $2, ...) ke Neon melalui HTTPS port 443.
+ * Melakukan HTTPS POST khusus IPv4 (family: 4) agar tidak terkena bug ETIMEDOUT IPv6 Node.js 20.
+ */
+function postJsonIpv4(
+  endpointUrl: string,
+  headers: Record<string, string>,
+  payload: string,
+  timeoutMs = 12000
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(endpointUrl);
+    const req = https.request(
+      {
+        hostname: url.hostname,
+        port: 443,
+        path: url.pathname,
+        method: "POST",
+        family: 4,
+        headers: {
+          ...headers,
+          "Content-Length": Buffer.byteLength(payload, "utf8"),
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      }
+    );
+
+    req.on("timeout", () => {
+      req.destroy(Object.assign(new Error("Request timeout"), { code: "ETIMEDOUT" }));
+    });
+    req.on("error", reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+/**
+ * Mengeksekusi query SQL berparameter ($1, $2, ...) ke Neon melalui HTTPS port 443 (IPv4).
  */
 export async function neonHttpQuery<T = Record<string, unknown>>(
   query: string,
@@ -58,28 +105,27 @@ export async function neonHttpQuery<T = Record<string, unknown>>(
     throw new Error("NON_NEON_DATABASE_URL");
   }
 
-  let response: Response;
+  let response: { status: number; body: string };
   try {
-    response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
+    response = await postJsonIpv4(
+      endpoint,
+      {
         "Content-Type": "application/json",
         "Neon-Connection-String": connectionString,
       },
-      body: JSON.stringify({ query, params }),
-      signal: AbortSignal.timeout(8000),
-    });
+      JSON.stringify({ query, params })
+    );
   } catch (err: unknown) {
     const e = err as { name?: string; cause?: { code?: string }; code?: string };
     const code = e?.cause?.code || e?.code || e?.name || "FETCH_FAILED";
     throw new Error(`NEON_FETCH_${code}`);
   }
 
-  if (!response.ok) {
+  if (response.status < 200 || response.status >= 300) {
     throw new Error(`NEON_HTTP_ERROR_${response.status}`);
   }
 
-  const data = (await response.json()) as { rows?: T[] };
+  const data = JSON.parse(response.body) as { rows?: T[] };
   return Array.isArray(data.rows) ? data.rows : [];
 }
 
