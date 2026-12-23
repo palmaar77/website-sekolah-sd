@@ -1,4 +1,9 @@
 import crypto from "crypto";
+import {
+  SubjectGradeEntity,
+  StudentReportEntity,
+  calculateGradePredicate,
+} from "../domain/student-report.ts";
 
 /**
  * Layanan Data Nilai & Rapor Akademik Siswa (Kurikulum Merdeka)
@@ -108,10 +113,7 @@ export const DEFAULT_CURRICULUM_SUBJECTS = [
 const studentReportsStore: Map<string, StudentReport> = new Map();
 
 export function getPredicate(score: number): "A" | "B" | "C" | "D" {
-  if (score >= 90) return "A";
-  if (score >= 80) return "B";
-  if (score >= 70) return "C";
-  return "D";
+  return calculateGradePredicate(score);
 }
 
 /**
@@ -315,32 +317,33 @@ export async function createStudentReport(
     throw new Error("Nama lengkap siswa wajib diisi.");
   }
 
-  const subjects: SubjectGrade[] =
+  const subjectEntities: SubjectGradeEntity[] =
     reportData.subjects && reportData.subjects.length > 0
-      ? reportData.subjects.map((s) => {
-        const score = Math.max(0, Math.min(100, Number(s.score) || 0));
-        return {
-          code: s.code || "MAPEL",
-          name: s.name,
-          kkm: Number(s.kkm) || 75,
-          score,
-          predicate: s.predicate || getPredicate(score),
-          competencyDesc:
-            s.competencyDesc ||
-            `Menunjukkan capaian pemahaman yang baik dalam pembelajaran muatan ${s.name}.`,
-        };
-      })
-      : DEFAULT_CURRICULUM_SUBJECTS.map((sub) => ({
-        code: sub.code,
-        name: sub.name,
-        kkm: sub.kkm,
-        score: sub.baseScore,
-        predicate: getPredicate(sub.baseScore),
-        competencyDesc: sub.competencyDesc,
-      }));
+      ? reportData.subjects.map(
+          (s) =>
+            new SubjectGradeEntity({
+              code: s.code || "MAPEL",
+              name: s.name,
+              kkm: Number(s.kkm) || 75,
+              score: Number(s.score) || 0,
+              predicate: s.predicate,
+              competencyDesc: s.competencyDesc,
+            })
+        )
+      : DEFAULT_CURRICULUM_SUBJECTS.map(
+          (sub) =>
+            new SubjectGradeEntity({
+              code: sub.code,
+              name: sub.name,
+              kkm: sub.kkm,
+              score: sub.baseScore,
+              competencyDesc: sub.competencyDesc,
+            })
+        );
 
-  const totalScore = subjects.reduce((acc, curr) => acc + curr.score, 0);
-  const gpa = subjects.length > 0 ? Math.round((totalScore / subjects.length) * 10) / 10 : 85;
+  const reportEntity = new StudentReportEntity(cleanReg, subjectEntities);
+  const subjects: SubjectGrade[] = reportEntity.getSubjects();
+  const gpa = reportEntity.calculateGpa();
 
   const currentCount = studentReportsStore.size;
   const rank = reportData.rank || `${Math.min(28, currentCount + 1)} dari 28 siswa`;
