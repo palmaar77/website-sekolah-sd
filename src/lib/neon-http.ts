@@ -164,6 +164,43 @@ export async function updateAdminLastLoginViaNeonHttp(userId: string): Promise<v
   );
 }
 
+export interface DatabaseErrorDiagnostic {
+  reason: string;
+  hasDbUrl: boolean;
+  isNeonHost: boolean;
+}
+
+/**
+ * Mengklasifikasikan error database menjadi kode diagnostik aman tanpa membocorkan kredensial.
+ */
+export function classifyDatabaseError(dbError: unknown): DatabaseErrorDiagnostic {
+  const errObj = dbError as {
+    name?: string;
+    code?: string;
+    message?: string;
+    cause?: { code?: string };
+  };
+  const rawMsg = typeof errObj?.message === "string" ? errObj.message : "";
+  const dbUrl = process.env.DATABASE_URL?.trim() || "";
+  const hasDbUrl = Boolean(dbUrl);
+  const isNeonHost = /\.neon\.tech/i.test(dbUrl);
+
+  let reason = "DB_UNKNOWN_ERROR";
+  if (!hasDbUrl) {
+    reason = "MISSING_DATABASE_URL";
+  } else if (/^NEON_(FETCH|HTTP_ERROR)_/.test(rawMsg)) {
+    reason = rawMsg.slice(0, 48);
+  } else if (rawMsg === "NON_NEON_DATABASE_URL") {
+    reason = "NON_NEON_DATABASE_URL";
+  } else if (errObj?.cause?.code || errObj?.code) {
+    reason = String(errObj.cause?.code || errObj.code).slice(0, 32);
+  } else if (errObj?.name) {
+    reason = String(errObj.name).slice(0, 32);
+  }
+
+  return { reason, hasDbUrl, isNeonHost };
+}
+
 export async function updateAdminPasswordHashViaNeonHttp(
   userId: string,
   passwordHash: string

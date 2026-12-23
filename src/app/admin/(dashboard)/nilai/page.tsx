@@ -30,208 +30,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { sanitizeCsvCell } from "@/lib/security/sanitize";
-
-interface StudentSummary {
-  registrationNumber: string;
-  fullName: string;
-  className: string;
-  semester: string;
-  gpa: number;
-  rank: string;
-  status: string;
-}
-
-interface SubjectGrade {
-  code: string;
-  name: string;
-  kkm: number;
-  score: number;
-  predicate: "A" | "B" | "C" | "D";
-  competencyDesc: string;
-}
-
-interface StudentReportDetail {
-  registrationNumber: string;
-  fullName: string;
-  nisn: string;
-  className: string;
-  semester: string;
-  academicYear: string;
-  phase: string;
-  homeroomTeacher: string;
-  homeroomTeacherNip: string;
-  gpa: number;
-  rank: string;
-  totalSubjects: number;
-  status: string;
-  attendance: {
-    sakit: number;
-    izin: number;
-    tanpaKeterangan: number;
-  };
-  extracurriculars: Array<{
-    name: string;
-    predicate: string;
-    notes: string;
-  }>;
-  teacherNotes: string;
-  subjects: SubjectGrade[];
-  updatedAt: string;
-}
-
-interface AvailableStudent {
-  registrationNumber: string;
-  fullName: string;
-  nisn: string;
-  className: string;
-}
-
-interface CreateReportForm {
-  registrationNumber: string;
-  fullName: string;
-  nisn: string;
-  className: string;
-  semester: string;
-  academicYear: string;
-  phase: string;
-  homeroomTeacher: string;
-  homeroomTeacherNip: string;
-  subjects: SubjectGrade[];
-  attendance: {
-    sakit: number;
-    izin: number;
-    tanpaKeterangan: number;
-  };
-  extracurriculars: Array<{
-    name: string;
-    predicate: string;
-    notes: string;
-  }>;
-  teacherNotes: string;
-}
-
-function calculatePredicate(score: number): "A" | "B" | "C" | "D" {
-  if (score >= 90) return "A";
-  if (score >= 80) return "B";
-  if (score >= 70) return "C";
-  return "D";
-}
-
-const DEFAULT_NEW_SUBJECTS: SubjectGrade[] = [
-  {
-    code: "PAI",
-    name: "Pendidikan Agama dan Budi Pekerti",
-    kkm: 75,
-    score: 88,
-    predicate: "B",
-    competencyDesc: "Sangat baik dalam memahami kisah keteladanan para nabi dan mempraktikkan tata cara doa sehari-hari dengan tertib.",
-  },
-  {
-    code: "PPKN",
-    name: "Pendidikan Pancasila",
-    kkm: 75,
-    score: 87,
-    predicate: "B",
-    competencyDesc: "Menunjukkan pemahaman yang baik tentang simbol sila Pancasila serta aktif menerapkan sikap gotong royong di lingkungan kelas.",
-  },
-  {
-    code: "BIND",
-    name: "Bahasa Indonesia",
-    kkm: 75,
-    score: 86,
-    predicate: "B",
-    competencyDesc: "Terampil dalam melafalkan intonasi membaca teks narasi pendek dan mampu menulis kalimat sederhana dengan ejaan yang rapi.",
-  },
-  {
-    code: "MTK",
-    name: "Matematika",
-    kkm: 75,
-    score: 85,
-    predicate: "B",
-    competencyDesc: "Menguasai konsep penjumlahan dan pengurangan bilangan cacah sampai 100 dengan pemecahan masalah kontekstual.",
-  },
-  {
-    code: "IPAS",
-    name: "Ilmu Pengetahuan Alam dan Sosial (IPAS)",
-    kkm: 75,
-    score: 89,
-    predicate: "B",
-    competencyDesc: "Sangat aktif dalam mengamati siklus makhluk hidup di sekitar taman sekolah dan peduli terhadap kebersihan lingkungan.",
-  },
-  {
-    code: "PJOK",
-    name: "Pendidikan Jasmani, Olahraga, dan Kesehatan",
-    kkm: 75,
-    score: 90,
-    predicate: "A",
-    competencyDesc: "Sangat terampil dalam mempraktikkan gerak dasar lokomotor, non-lokomotor, dan manipulatif dengan penuh sportivitas.",
-  },
-  {
-    code: "SENI",
-    name: "Seni Rupa dan Prakarya",
-    kkm: 75,
-    score: 86,
-    predicate: "B",
-    competencyDesc: "Kreatif dalam memadukan warna pada karya kolase bahan alam dan memiliki kerapian yang konsisten.",
-  },
-  {
-    code: "BING",
-    name: "Bahasa Inggris Dasar",
-    kkm: 75,
-    score: 84,
-    predicate: "B",
-    competencyDesc: "Mampu merespons sapaan sederhana (greetings) dan menyebutkan kosakata benda di dalam kelas dengan percaya diri.",
-  },
-];
-
-function generateSecureToken(length: number): string {
-  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const bytes = new Uint8Array(length);
-  globalThis.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
-}
-
-function generateRandomNisn(): string {
-  const buf = new Uint32Array(1);
-  globalThis.crypto.getRandomValues(buf);
-  const sevenDigits = 1000000 + (buf[0] % 9000000);
-  return `012${sevenDigits}`;
-}
-
-function getInitialCreateForm(): CreateReportForm {
-  const randomChars = generateSecureToken(5);
-  return {
-    registrationNumber: `PPDB-2025-${randomChars}`,
-    fullName: "",
-    nisn: generateRandomNisn(),
-    className: "Kelas 1 (Fase A) - Merdeka",
-    semester: "Semester Ganjil",
-    academicYear: "2024/2025",
-    phase: "Fase A (Kelas 1 - 2 SD)",
-    homeroomTeacher: "Hj. Nurul Aini, S.Pd., M.Pd.",
-    homeroomTeacherNip: "19820415 200801 2 009",
-    subjects: JSON.parse(JSON.stringify(DEFAULT_NEW_SUBJECTS)),
-    attendance: {
-      sakit: 0,
-      izin: 0,
-      tanpaKeterangan: 0,
-    },
-    extracurriculars: [
-      {
-        name: "Pramuka Siaga",
-        predicate: "Sangat Baik",
-        notes: "Disiplin, rajin mengikuti latihan mingguan, dan mandiri.",
-      },
-      {
-        name: "Seni Musik & Tari Tradisional",
-        predicate: "Baik",
-        notes: "Mampu mengikuti ritme irama musik dengan harmonis.",
-      },
-    ],
-    teacherNotes:
-      "Ananda memiliki motivasi belajar yang tinggi, berakhlak mulia, dan aktif saat pembelajaran di kelas. Pertahankan semangat belajarmu!",
-  };
-}
+import { calculateGradePredicate } from "@/lib/domain/student-report";
+import { getSecureRandomChars } from "@/lib/utils";
+import {
+  type StudentSummary,
+  type SubjectGrade,
+  type StudentReportDetail,
+  type AvailableStudent,
+  type CreateReportForm,
+  getInitialCreateForm,
+} from "./report-form";
 
 export default function AdminNilaiPage() {
   const [students, setStudents] = React.useState<StudentSummary[]>([]);
@@ -313,7 +121,7 @@ export default function AdminNilaiPage() {
   };
 
   const handleGenerateRegNumber = () => {
-    const randomChars = generateSecureToken(5);
+    const randomChars = getSecureRandomChars(5);
     setCreateForm((prev) => ({
       ...prev,
       registrationNumber: `PPDB-2025-${randomChars}`,
@@ -326,7 +134,7 @@ export default function AdminNilaiPage() {
     updatedSubjects[index] = {
       ...updatedSubjects[index],
       score: clampedScore,
-      predicate: calculatePredicate(clampedScore),
+      predicate: calculateGradePredicate(clampedScore),
     };
     setCreateForm((prev) => ({
       ...prev,
@@ -498,7 +306,7 @@ export default function AdminNilaiPage() {
     updatedSubjects[index] = {
       ...updatedSubjects[index],
       score: clampedScore,
-      predicate: calculatePredicate(clampedScore),
+      predicate: calculateGradePredicate(clampedScore),
     };
 
     const total = updatedSubjects.reduce((acc, curr) => acc + (curr.score || 0), 0);

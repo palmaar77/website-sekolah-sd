@@ -7,29 +7,7 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-
-function secureChars(length: number): string {
-  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const bytes = crypto.randomBytes(length);
-  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
-}
-
-function slugify(text: string): string {
-  return text
-    .toString()
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[^\w-]+/g, "")
-    .replace(/--+/g, "-")
-    .replace(/^-+/, "")
-    .replace(/-+$/, "");
-}
-
-function generateRegistrationNumber(prefix = "PPDB"): string {
-  const year = new Date().getFullYear();
-  return `${prefix}-${year}-${secureChars(5)}`;
-}
+import { slugify, generateRegistrationNumber } from "../utils.ts";
 
 // Path penyimpanan database permanen di root proyek (dapat dioverride di environment test)
 function getDataDir(): string {
@@ -491,7 +469,7 @@ function readDb(): DatabaseSchema {
     if (!fs.existsSync(dataDir)) {
       try {
         fs.mkdirSync(dataDir, { recursive: true });
-      } catch {}
+      } catch { }
     }
 
     if (fs.existsSync(dbFile)) {
@@ -511,12 +489,12 @@ function readDb(): DatabaseSchema {
         (globalThis as Record<string, unknown>).__school_db_dir = dataDir;
         return parsed;
       }
-    } catch {}
+    } catch { }
 
     const initialData = getInitialSeedData();
     try {
       fs.writeFileSync(dbFile, JSON.stringify(initialData, null, 2), "utf-8");
-    } catch {}
+    } catch { }
     (globalThis as Record<string, unknown>).__school_db = initialData;
     (globalThis as Record<string, unknown>).__school_db_dir = dataDir;
     return initialData;

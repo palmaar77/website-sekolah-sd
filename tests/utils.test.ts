@@ -5,6 +5,8 @@ import {
   generateRegistrationNumber,
   formatDateIndo,
   formatNumber,
+  getSecureRandomChars,
+  normalizeIndonesianPhone,
 } from "../src/lib/utils.ts";
 import { checkRateLimit } from "../src/lib/rate-limit.ts";
 
@@ -46,5 +48,25 @@ describe("Fungsi Utilitas & Rate Limiter", () => {
     const r4 = checkRateLimit(testKey, opts);
     assert.equal(r4.success, false);
     assert.equal(r4.remaining, 0);
+  });
+
+  it("harus menormalisasi nomor telepon Indonesia ke format lokal 08...", () => {
+    assert.equal(normalizeIndonesianPhone("+62 812-3456-7890"), "081234567890");
+    assert.equal(normalizeIndonesianPhone("6281234567890"), "081234567890");
+    assert.equal(normalizeIndonesianPhone("0812-9876-5432"), "081298765432");
+    assert.equal(normalizeIndonesianPhone("621234"), "621234");
+  });
+
+  it("harus menghasilkan token acak aman dengan panjang dan karakter yang valid", () => {
+    const token1 = getSecureRandomChars(8);
+    const token2 = getSecureRandomChars(8);
+    assert.equal(token1.length, 8);
+    assert.match(token1, /^[0-9A-Z]{8}$/);
+    assert.match(token2, /^[0-9A-Z]{8}$/);
+    assert.notEqual(token1, token2);
+  });
+
+  it("harus memformat angka dengan pemisah ribuan Indonesia", () => {
+    assert.equal(formatNumber(1250000), "1.250.000");
   });
 });

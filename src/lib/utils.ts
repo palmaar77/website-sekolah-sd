@@ -53,11 +53,23 @@ export function slugify(text: string): string {
 /**
  * Menghasilkan string acak aman menggunakan Web Crypto CSPRNG (OWASP A02)
  */
-function getSecureRandomChars(length: number): string {
+export function getSecureRandomChars(length: number): string {
   const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+/**
+ * Menormalisasi nomor telepon Indonesia ke format lokal `08...`
+ * Contoh: "+62 812-3456-7890" -> "081234567890"
+ */
+export function normalizeIndonesianPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("62") && digits.length >= 10) {
+    return `0${digits.slice(2)}`;
+  }
+  return digits;
 }
 
 /**

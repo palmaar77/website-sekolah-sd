@@ -15,14 +15,7 @@ import {
   apiTooManyRequests,
   handleApiError,
 } from "@/lib/api-response";
-
-function normalizeIndonesianPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("62") && digits.length >= 10) {
-    return `0${digits.slice(2)}`;
-  }
-  return digits;
-}
+import { normalizeIndonesianPhone } from "@/lib/utils";
 
 export async function POST(request: NextRequest) {
   try {
