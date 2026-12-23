@@ -15,6 +15,8 @@ import {
 import { Card } from "@/components/ui/card";
 import { SCHOOL_CONFIG } from "@/config/school";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: `Informasi PPDB ${SCHOOL_CONFIG.academic.ppdbYear}`,
   description:

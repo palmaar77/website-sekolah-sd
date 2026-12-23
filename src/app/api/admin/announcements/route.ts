@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth/session";
 import { announcementSchema } from "@/lib/validations/news";
 import { logActivity } from "@/lib/audit";
@@ -44,10 +45,11 @@ export async function POST(request: NextRequest) {
       fileAttachment: safeAttachment,
     });
 
-    // 2. Coba simpan ke Prisma jika online
+    // 2. Coba simpan ke Prisma jika online (gunakan ID yang sama agar edit/hapus sinkron)
     try {
       await prisma.announcement.create({
         data: {
+          id: item.id,
           title: cleanTitle,
           content: cleanContent,
           isImportant: parsed.data.isImportant,
@@ -57,7 +59,7 @@ export async function POST(request: NextRequest) {
           fileAttachment: safeAttachment,
         },
       });
-    } catch {}
+    } catch { }
 
     try {
       await logActivity({
@@ -66,7 +68,10 @@ export async function POST(request: NextRequest) {
         action: "CREATE_ANNOUNCEMENT",
         details: `Menambahkan pengumuman baru: "${item.title}"`,
       });
-    } catch {}
+    } catch { }
+
+    revalidatePath("/");
+    revalidatePath("/pengumuman");
 
     return apiCreated(item, "Pengumuman berhasil dibuat.");
   } catch (error: unknown) {

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth/session";
 import { announcementSchema } from "@/lib/validations/news";
 import { logActivity } from "@/lib/audit";
@@ -69,6 +70,9 @@ export async function PUT(
       return apiNotFound("Pengumuman tidak ditemukan untuk diperbarui");
     }
 
+    revalidatePath("/");
+    revalidatePath("/pengumuman");
+
     return apiSuccess(updated);
   } catch (error: unknown) {
     return handleApiError(error, "Gagal memperbarui pengumuman");
@@ -97,6 +101,9 @@ export async function DELETE(
         details: `Menghapus pengumuman ID: ${id}`,
       });
     } catch {}
+
+    revalidatePath("/");
+    revalidatePath("/pengumuman");
 
     return apiSuccess({
       message: deleted ? "Pengumuman berhasil dihapus dari sistem" : "Pengumuman telah dihapus",

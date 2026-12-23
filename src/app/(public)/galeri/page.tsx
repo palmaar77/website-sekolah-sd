@@ -2,6 +2,8 @@ import prisma from "@/lib/prisma";
 import { getGalleries, getGalleryCategories } from "@/lib/storage/db";
 import { GalleryClient } from "./gallery-client";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Galeri Dokumentasi",
   description:

@@ -1,6 +1,12 @@
 import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { apiSuccess, handleApiError } from "@/lib/api-response";
+import {
+  getAllNews,
+  getActiveAnnouncements,
+  getGalleries,
+  getPPDBRegistrations,
+} from "@/lib/storage/db";
 
 export async function GET() {
   try {
@@ -66,55 +72,39 @@ export async function GET() {
         recentLogs,
       });
     } catch {
-      // Fallback ketika PostgreSQL belum aktif / sedang offline
+      // Fallback jujur dari penyimpanan persisten lokal (data/db.json) bila PostgreSQL offline
+      const allNews = getAllNews();
+      const activeAnnouncements = getActiveAnnouncements();
+      const allGalleries = getGalleries();
+      const allPPDB = getPPDBRegistrations({ page: 1, limit: 1000 });
+      const pendingCount = allPPDB.data.filter((r) => r.status === "PENDING").length;
+      const verifyingCount = allPPDB.data.filter((r) => r.status === "VERIFYING").length;
+      const acceptedCount = allPPDB.data.filter((r) => r.status === "ACCEPTED").length;
+      const rejectedCount = allPPDB.data.filter((r) => r.status === "REJECTED").length;
+
       return apiSuccess({
+        degraded: true,
         stats: {
-          newsCount: 8,
-          announcementCount: 4,
-          galleryCount: 16,
-          teacherCount: 18,
-          ppdbTotal: 42,
-          ppdbPending: 12,
-          ppdbVerifying: 8,
-          ppdbAccepted: 20,
-          ppdbRejected: 2,
-          unreadMessages: 5,
+          newsCount: allNews.length,
+          announcementCount: activeAnnouncements.length,
+          galleryCount: allGalleries.length,
+          teacherCount: 0,
+          ppdbTotal: allPPDB.total,
+          ppdbPending: pendingCount,
+          ppdbVerifying: verifyingCount,
+          ppdbAccepted: acceptedCount,
+          ppdbRejected: rejectedCount,
+          unreadMessages: 0,
         },
-        recentPPDB: [
-          {
-            id: "ppdb-1",
-            registrationNumber: "PPDB-2025-00001",
-            fullName: "Ahmad Rayhan Pratama",
-            path: "ZONASI",
-            status: "ACCEPTED",
-            createdAt: new Date().toISOString(),
-          },
-          {
-            id: "ppdb-2",
-            registrationNumber: "PPDB-2025-00002",
-            fullName: "Siti Nurhaliza Zahra",
-            path: "AFIRMASI",
-            status: "VERIFYING",
-            createdAt: new Date().toISOString(),
-          },
-          {
-            id: "ppdb-3",
-            registrationNumber: "PPDB-2025-00003",
-            fullName: "Bagas Wicaksono",
-            path: "PRESTASI",
-            status: "PENDING",
-            createdAt: new Date().toISOString(),
-          },
-        ],
-        recentLogs: [
-          {
-            id: "log-1",
-            action: "LOGIN",
-            adminName: "Administrator Utama",
-            details: "Admin masuk ke dashboard",
-            createdAt: new Date().toISOString(),
-          },
-        ],
+        recentPPDB: allPPDB.data.slice(0, 5).map((r) => ({
+          id: r.id,
+          registrationNumber: r.registrationNumber,
+          fullName: r.fullName,
+          path: r.path,
+          status: r.status,
+          createdAt: r.createdAt,
+        })),
+        recentLogs: [],
       });
     }
   } catch (error: unknown) {

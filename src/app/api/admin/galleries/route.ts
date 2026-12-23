@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { galleryItemSchema } from "@/lib/validations/gallery";
@@ -169,6 +170,9 @@ export async function POST(request: NextRequest) {
       action: "CREATE_GALLERY",
       details: `Menambahkan foto galeri: "${item.title}"`,
     });
+
+    revalidatePath("/");
+    revalidatePath("/galeri");
 
     return apiCreated(formattedItem, "Foto galeri berhasil disimpan dan ditampilkan.");
   } catch (error: unknown) {

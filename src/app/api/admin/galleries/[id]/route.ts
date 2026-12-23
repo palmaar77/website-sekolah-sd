@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { logActivity } from "@/lib/audit";
@@ -25,7 +26,7 @@ export async function GET(
           where: { id },
           include: { category: true },
         })) as any;
-      } catch {}
+      } catch { }
     }
 
     if (!item) {
@@ -69,7 +70,7 @@ export async function PATCH(
         categoryId: parsed.data.categoryId,
         isFeatured: parsed.data.isFeatured,
       });
-    } catch {}
+    } catch { }
 
     try {
       const prismaUpdated = await prisma.gallery.update({
@@ -83,7 +84,7 @@ export async function PATCH(
         },
       });
       if (!updated) updated = prismaUpdated;
-    } catch {}
+    } catch { }
 
     if (!updated) {
       return apiNotFound("Foto galeri tidak ditemukan untuk diperbarui");
@@ -95,6 +96,9 @@ export async function PATCH(
       action: "UPDATE_GALLERY",
       details: `Memperbarui foto galeri: "${updated.title}"`,
     });
+
+    revalidatePath("/");
+    revalidatePath("/galeri");
 
     return apiSuccess(updated, { message: "Foto galeri berhasil diperbarui" });
   } catch (error: unknown) {
@@ -119,14 +123,14 @@ export async function DELETE(
         if (prismaItem) {
           title = prismaItem.title;
         }
-      } catch {}
+      } catch { }
     }
 
     deleteGallery(id);
 
     try {
       await prisma.gallery.delete({ where: { id } });
-    } catch {}
+    } catch { }
 
     await logActivity({
       adminId: session.userId,
@@ -134,6 +138,9 @@ export async function DELETE(
       action: "DELETE_GALLERY",
       details: `Menghapus foto galeri: "${title || id}"`,
     });
+
+    revalidatePath("/");
+    revalidatePath("/galeri");
 
     return apiSuccess({ message: "Foto galeri berhasil dihapus" });
   } catch (error: unknown) {

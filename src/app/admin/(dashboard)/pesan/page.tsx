@@ -5,7 +5,7 @@ import { Trash2, Phone } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDateIndo } from "@/lib/utils";
+import { formatDateIndo, normalizeIndonesianPhone } from "@/lib/utils";
 
 interface ContactMsg {
   id: string;
@@ -21,17 +21,23 @@ interface ContactMsg {
 export default function AdminMessagesPage() {
   const [messages, setMessages] = React.useState<ContactMsg[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   const fetchMessages = async () => {
     setIsLoading(true);
+    setErrorMessage(null);
     try {
       const res = await fetch("/api/admin/messages");
       const data = await res.json();
-      if (data.success) {
+      if (data.success && Array.isArray(data.data)) {
         setMessages(data.data);
+      } else {
+        setMessages([]);
+        setErrorMessage(data.message || "Gagal memuat pesan masuk dari server.");
       }
     } catch (e) {
       console.error(e);
+      setErrorMessage("Terjadi kesalahan jaringan saat memuat pesan masuk.");
     } finally {
       setIsLoading(false);
     }
@@ -54,9 +60,11 @@ export default function AdminMessagesPage() {
       const data = await res.json();
       if (data.success) {
         fetchMessages();
+      } else {
+        setErrorMessage(data.message || "Gagal memperbarui status pesan.");
       }
     } catch {
-      alert("Terjadi kesalahan.");
+      setErrorMessage("Terjadi kesalahan jaringan saat memperbarui pesan.");
     }
   };
 
@@ -67,10 +75,17 @@ export default function AdminMessagesPage() {
       const data = await res.json();
       if (data.success) {
         fetchMessages();
+      } else {
+        setErrorMessage(data.message || "Gagal menghapus pesan.");
       }
     } catch {
-      alert("Terjadi kesalahan.");
+      setErrorMessage("Terjadi kesalahan jaringan saat menghapus pesan.");
     }
+  };
+
+  const toWhatsAppNumber = (phone: string): string => {
+    const local = normalizeIndonesianPhone(phone);
+    return local.startsWith("0") ? `62${local.slice(1)}` : local;
   };
 
   return (
@@ -85,6 +100,11 @@ export default function AdminMessagesPage() {
       </div>
 
       <div className="space-y-4">
+        {errorMessage && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+            {errorMessage}
+          </div>
+        )}
         {isLoading ? (
           <div className="p-12 text-center text-slate-400 text-sm">Memuat pesan masuk...</div>
         ) : messages.length === 0 ? (
@@ -114,7 +134,7 @@ export default function AdminMessagesPage() {
                       <>
                         <span className="text-xs text-slate-400">•</span>
                         <a
-                          href={`https://wa.me/${msg.phone.replace(/\D/g, "")}`}
+                          href={`https://wa.me/${toWhatsAppNumber(msg.phone)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1"

@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { teacherSchema } from "@/lib/validations/teacher";
@@ -9,38 +9,21 @@ import { apiCreated, apiSuccess, handleApiError } from "@/lib/api-response";
 export async function GET() {
   try {
     await requireAuth(["SUPER_ADMIN", "ADMIN", "STAFF"]);
-    let data: any[] = [];
     try {
-      data = await prisma.teacher.findMany({
+      const data = await prisma.teacher.findMany({
         orderBy: { order: "asc" },
       });
+      return apiSuccess(data);
     } catch {
-      data = [
+      return NextResponse.json(
         {
-          id: "t-1",
-          name: "Hj. Siti Aminah, M.Pd.",
-          nip: "197508122000032001",
-          role: "Kepala Sekolah",
-          subject: "Manajemen Pendidikan",
-          education: "S2 Magister Pendidikan UNJ",
-          photo: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&q=80",
-          order: 1,
-          isActive: true,
+          success: false,
+          code: "DATABASE_UNAVAILABLE",
+          message: "Layanan database guru sedang tidak terjangkau. Silakan coba lagi beberapa saat.",
         },
-        {
-          id: "t-2",
-          name: "Bambang Sudarmono, S.Pd.",
-          nip: "198203152006041005",
-          role: "Wakil Kepala Sekolah & Guru Kelas 6",
-          subject: "Guru Kelas 6",
-          education: "S1 PGSD UPI",
-          photo: "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400&q=80",
-          order: 2,
-          isActive: true,
-        },
-      ];
+        { status: 503 }
+      );
     }
-    return apiSuccess(data);
   } catch (error) {
     return handleApiError(error, "Gagal mengambil data guru");
   }

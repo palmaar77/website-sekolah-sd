@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth/session";
 import { newsSchema } from "@/lib/validations/news";
 import { logActivity } from "@/lib/audit";
@@ -19,7 +20,7 @@ export async function GET(
     if (!item) {
       try {
         item = await prisma.news.findUnique({ where: { id } }) as any;
-      } catch {}
+      } catch { }
     }
 
     if (!item) {
@@ -83,7 +84,7 @@ export async function PUT(
           isFeatured: data.isFeatured,
         },
       });
-    } catch {}
+    } catch { }
 
     try {
       await logActivity({
@@ -92,7 +93,10 @@ export async function PUT(
         action: "UPDATE_NEWS",
         details: `Memperbarui berita: "${cleanTitle}"`,
       });
-    } catch {}
+    } catch { }
+
+    revalidatePath("/");
+    revalidatePath("/berita");
 
     return apiSuccess(updated);
   } catch (error: unknown) {
@@ -112,7 +116,7 @@ export async function DELETE(
 
     try {
       await prisma.news.delete({ where: { id } });
-    } catch {}
+    } catch { }
 
     try {
       await logActivity({
@@ -121,7 +125,10 @@ export async function DELETE(
         action: "DELETE_NEWS",
         details: `Menghapus berita ID: ${id}`,
       });
-    } catch {}
+    } catch { }
+
+    revalidatePath("/");
+    revalidatePath("/berita");
 
     return apiSuccess({
       message: deleted ? "Berita berhasil dihapus dari sistem" : "Berita telah dihapus",

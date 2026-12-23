@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth/session";
 import { newsSchema } from "@/lib/validations/news";
 import { logActivity } from "@/lib/audit";
@@ -54,10 +55,11 @@ export async function POST(request: NextRequest) {
       publishedAt: new Date().toISOString(),
     });
 
-    // 2. Coba simpan ke Prisma jika database online
+    // 2. Coba simpan ke Prisma jika database online (gunakan ID yang sama agar edit/hapus sinkron)
     try {
       await prisma.news.create({
         data: {
+          id: item.id,
           title: item.title,
           slug: item.slug,
           excerpt: item.excerpt,
@@ -69,7 +71,7 @@ export async function POST(request: NextRequest) {
           authorId: session.userId,
         },
       });
-    } catch {}
+    } catch { }
 
     try {
       await logActivity({
@@ -78,7 +80,10 @@ export async function POST(request: NextRequest) {
         action: "CREATE_NEWS",
         details: `Menambahkan berita baru: "${item.title}"`,
       });
-    } catch {}
+    } catch { }
+
+    revalidatePath("/");
+    revalidatePath("/berita");
 
     return apiCreated(item, "Berita berhasil dibuat.");
   } catch (error: unknown) {
